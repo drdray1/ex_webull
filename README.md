@@ -214,8 +214,29 @@ config :ex_webull, :config,
   mqtt_port: 1883,
   trade_events_host: "events-api.webull.com",
   trade_events_port: 443,
-  region: "US"
+  region: "US",
+  timeout: 30_000
 ```
+
+`timeout` is the per-request receive timeout in milliseconds (default
+30_000); a per-client `:receive_timeout` option still wins. The client
+retries transient failures up to 3 times with exponential backoff, so a
+dead endpoint can hold a call for roughly `4 × timeout` — lower it when
+your caller runs under a tighter budget.
+
+## Error Handling
+
+Every endpoint funnels its result through `ExWebull.Client.handle_response/1`,
+so failures arrive as tagged tuples with the response body exposed:
+
+| Shape | Meaning |
+|---|---|
+| `{:error, {:unauthorized, body}}` | HTTP 401 — bad app key/secret or expired access token |
+| `{:error, {:forbidden, body}}` | HTTP 403; market-data entitlement failures carry `%{"error_code" => "MARKET_DATA_NOT_SUBSCRIBED"}` |
+| `{:error, {:not_found, body}}` | HTTP 404 |
+| `{:error, {:rate_limited, body}}` | HTTP 429 |
+| `{:error, {:api_error, status, body}}` | any other 4xx/5xx |
+| `{:error, {:connection_error, reason}}` | the request never got an answer (DNS, TCP, TLS, timeout) |
 
 ## Scope
 
