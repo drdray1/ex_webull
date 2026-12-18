@@ -61,6 +61,27 @@ defmodule ExWebull.ClientTest do
     test "trade_events_endpoint/0 returns host/port tuple" do
       assert {"events-api.webull.com", 443} = Client.trade_events_endpoint()
     end
+
+    # Single test on purpose: the config override and the default assertion
+    # would race each other if split across async tests sharing one env key.
+    test "timeout/0 defaults to 30s, and config :ex_webull, :config, :timeout overrides it" do
+      previous = Application.get_env(:ex_webull, :config, [])
+
+      assert Client.timeout() == 30_000
+      assert Client.new("ak", "sk").options.receive_timeout == 30_000
+
+      # A per-client :receive_timeout still wins over the default.
+      assert Client.new("ak", "sk", receive_timeout: 1_000).options.receive_timeout == 1_000
+
+      Application.put_env(:ex_webull, :config, Keyword.put(previous, :timeout, 5_000))
+
+      try do
+        assert Client.timeout() == 5_000
+        assert Client.new("ak", "sk").options.receive_timeout == 5_000
+      after
+        Application.put_env(:ex_webull, :config, previous)
+      end
+    end
   end
 
   describe "handle_response/1" do
