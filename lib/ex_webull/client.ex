@@ -39,7 +39,8 @@ defmodule ExWebull.Client do
     - `:base_url` — override the HTTP base URL (default from app config).
     - `:api_version` — `x-version` header value (default `"v2"`).
     - `:plug` — inject a `Req.Test` stub.
-    - `:receive_timeout` — override receive timeout in ms.
+    - `:receive_timeout` — override receive timeout in ms (default from
+      `timeout/0`, i.e. app config).
   """
   @spec new(String.t() | nil, String.t() | nil, keyword()) :: client()
   def new(app_key, app_secret, opts \\ []) do
@@ -59,7 +60,7 @@ defmodule ExWebull.Client do
         retry_delay: fn attempt -> 500 * Integer.pow(2, attempt) end
       ]
       |> maybe_put(:plug, Keyword.get(opts, :plug))
-      |> maybe_put(:receive_timeout, Keyword.get(opts, :receive_timeout))
+      |> maybe_put(:receive_timeout, Keyword.get(opts, :receive_timeout, timeout()))
 
     Req.new(req_opts) |> ExWebull.Auth.attach(app_key, app_secret)
   end
@@ -83,6 +84,20 @@ defmodule ExWebull.Client do
   def market_data_base_url,
     do: config(:market_data_base_url, "https://broker-api.webull.com")
 
+  @doc """
+  Returns the receive timeout in milliseconds every request uses unless a
+  client overrides it with `:receive_timeout`.
+
+  Defaults to 30_000. The client retries transient failures up to 3 times
+  with exponential backoff, so a dead endpoint can hold a call for roughly
+  `4 × timeout` before failing — lower it when your caller runs under a
+  tighter budget:
+
+      config :ex_webull, :config, timeout: 5_000
+  """
+  @spec timeout() :: non_neg_integer()
+  def timeout, do: config(:timeout, 30_000)
+
   @doc "Returns the MQTT streaming host/port tuple from application config."
   @spec mqtt_endpoint() :: {String.t(), non_neg_integer()}
   def mqtt_endpoint do
@@ -103,8 +118,16 @@ defmodule ExWebull.Client do
   Unwraps a Webull API response into `{:ok, body}` / `{:error, reason}`.
 
   Successful responses are returned as-is — Webull does not wrap them in
-  a universal envelope. 4xx and 5xx responses are mapped to tagged error
-  tuples, with the body exposed under `{:api_error, status, body}`.
+  a universal envelope. Every failure arrives as a tagged tuple with the
+  response body exposed:
+
+    - `{:unauthorized, body}` — HTTP 401.
+    - `{:forbidden, body}` — HTTP 403; market-data entitlement failures
+      carry `%{"error_code" => "MARKET_DATA_NOT_SUBSCRIBED"}`.
+    - `{:not_found, body}` — HTTP 404.
+    - `{:rate_limited, body}` — HTTP 429.
+    - `{:api_error, status, body}` — any other 4xx/5xx.
+    - `{:connection_error, reason}` — the request never got an answer.
   """
   @spec handle_response({:ok, Req.Response.t()} | {:error, term()}) :: response()
   def handle_response({:ok, %Req.Response{status: status, body: body}}) when status in 200..299 do
