@@ -8,7 +8,8 @@ Covers the current (`x-version: v2`) API surface:
   batch place across equities, options, futures, crypto, and event
   contracts; order history, open orders, order detail, and the
   settlement activity ledger.
-- **Accounts** — account list, balances, and option-aware positions.
+- **Accounts** — account list, balances, and positions with cost
+  basis and option legs.
 - **Instruments** — stock, option contract, futures, crypto, and event
   contract reference data, plus company profiles and analyst coverage.
 - **Market data** — snapshots, quotes, ticks, bars, and footprint for
@@ -26,7 +27,7 @@ reference vectors in the signature docs.
 ```elixir
 def deps do
   [
-    {:ex_webull, "~> 0.1.2"}
+    {:ex_webull, "~> 0.2.0"}
   ]
 end
 ```
@@ -161,6 +162,17 @@ alias ExWebull.MarketData
 {:ok, greek} = MarketData.Option.snapshot(md, "AAPL260619C00180000")
 {:ok, top}   = MarketData.Screener.top_active(md, rank_type: "TURNOVER")
 {:ok, fin}   = ExWebull.Fundamentals.Financial.income(md, "AAPL", type: "ANNUAL")
+```
+
+The bars endpoints look back at most 1,825 days for daily timespans
+and 180 days for intraday ones, and cap each response at `:count`
+bars. Older `:start_time` / `:end_time` values are clamped to the
+window instead of failing with HTTP 417, and
+`MarketData.Stock.bars_history/4` pages backward to fill the whole
+window:
+
+```elixir
+{:ok, daily} = MarketData.Stock.bars_history(md, "AAPL", "D")
 ```
 
 ### Streaming market data (MQTT)

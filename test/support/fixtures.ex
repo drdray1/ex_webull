@@ -104,6 +104,20 @@ defmodule ExWebull.Fixtures do
     }
   end
 
+  @doc "Returns a canned equity position entry."
+  def equity_position do
+    %{
+      "position_id" => "POS-EQ-1",
+      "symbol" => "NAIL",
+      "instrument_type" => "EQUITY",
+      "currency" => "USD",
+      "quantity" => "100",
+      "cost_price" => "9.90",
+      "last_price" => "11.20",
+      "unrealized_profit_loss" => "130.00"
+    }
+  end
+
   @doc "Returns a canned error response body."
   def error_response(code \\ "40001", msg \\ "Invalid parameter") do
     %{"code" => code, "msg" => msg}
