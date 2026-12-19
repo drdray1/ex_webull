@@ -1,0 +1,54 @@
+# Copy to drdray1/ex_webull as .github/ISSUE_TEMPLATE/factory-spec.yml (via a PR; never push to main).
+# Dark factory intake: issues opened with this template carry the "factory" label.
+name: Factory spec
+description: Spec for the dark code factory (implemented and verified without steering).
+title: "[factory] "
+labels: ["factory"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write the spec so it can be implemented and checked without asking you questions.
+        Acceptance criteria should be observable (inputs, outputs, error shapes, request paths/params).
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What should exist or change, and why.
+    validations:
+      required: true
+  - type: textarea
+    id: non-goals
+    attributes:
+      label: Non-Goals
+      description: What is explicitly out of scope (for example public API changes, new dependencies).
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria
+      description: One checkable statement per line. These become the verification bar.
+      placeholder: |
+        - ExWebull.MarketData.Stock.bars/4 sends start_time clamped to the lookback window
+        - A 429 response returns {:error, {:rate_limited, body}}
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Constraints
+      description: Conventions to keep (Req/Jason, {:ok, _}/{:error, _}, no network in tests, no new deps, stable public API).
+      value: |
+        - Keep the public API stable unless the Goal says otherwise.
+        - No new dependencies unless asked.
+        - Tests must not hit the network (Req.Test / Mimic stubs).
+    validations:
+      required: false
+  - type: textarea
+    id: holdout-hint
+    attributes:
+      label: Holdout Hint
+      description: Optional. Edge cases a hidden holdout scenario should cover. Do not paste holdout code here.
+    validations:
+      required: false
