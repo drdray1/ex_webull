@@ -40,6 +40,7 @@ defmodule ExWebull.MarketData.Stock do
   @default_history_count 1200
   @m1_max_count 1650
   @default_max_pages 100
+  @default_trading_sessions "PRE,RTH,ATH,OVN"
 
   @doc """
   Returns the oldest timestamp (epoch milliseconds) permitted by the
@@ -118,7 +119,8 @@ defmodule ExWebull.MarketData.Stock do
     - `:category` — default `"US_STOCK"`.
     - `:count` — default 30, max 1000.
     - `:trading_sessions` — comma-separated sessions, or a list;
-      defaults to all sessions.
+      defaults to all sessions. An empty list also falls back to the
+      default, since the v3 endpoint requires the parameter.
   """
   @spec tick(client(), String.t(), keyword()) :: response()
   def tick(client, symbol, opts \\ []) do
@@ -126,9 +128,16 @@ defmodule ExWebull.MarketData.Stock do
       symbol: symbol,
       category: opts[:category] || "US_STOCK",
       count: opts[:count] || 30,
-      trading_sessions: Request.symbols(opts[:trading_sessions] || ["PRE", "RTH", "ATH", "OVN"])
+      trading_sessions: tick_sessions(opts[:trading_sessions])
     )
   end
+
+  # `trading_sessions` is required by the v3 endpoint, and an empty list
+  # normalises to nil (Request.symbols/1), which would drop the parameter
+  # — fall back to the default so the call is always valid.
+  defp tick_sessions(nil), do: @default_trading_sessions
+  defp tick_sessions([]), do: @default_trading_sessions
+  defp tick_sessions(sessions), do: Request.symbols(sessions)
 
   @doc """
   Historical bars for one symbol (`POST /market-data/stocks/bars/list`).
@@ -153,7 +162,8 @@ defmodule ExWebull.MarketData.Stock do
       (`window_start/1`): 1,825 days back for `"D"`, `"W"`, `"M"`,
       `"Y"`, 180 days back for intraday timespans. Server-side, older
       values earn HTTP 417 `ILLEGAL_PARAMETER`.
-    - `:adjust_type` — price-adjustment mode for the returned bars;
+    - `:adjust_type` — price-adjustment mode for the returned bars:
+      `"NO_ADJ"`, `"PRE_ADJ"` (forward), or `"AFTER_ADJ"` (backward);
       omitted when not given.
 
   For a full window rather than the most recent `:count` bars, use

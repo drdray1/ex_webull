@@ -79,6 +79,18 @@ defmodule ExWebull.MarketData.StockTest do
     Stock.tick(client, "AAPL")
   end
 
+  test "tick/3 falls back to the default sessions for an empty list", %{
+    stub: stub,
+    client: client
+  } do
+    Req.Test.expect(stub, fn conn ->
+      assert query(conn)["trading_sessions"] == "PRE,RTH,ATH,OVN"
+      Req.Test.json(conn, %{})
+    end)
+
+    Stock.tick(client, "AAPL", trading_sessions: [])
+  end
+
   test "bars/4 posts a JSON body with timespan and time bounds", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
       assert conn.method == "POST"
@@ -90,10 +102,15 @@ defmodule ExWebull.MarketData.StockTest do
       assert payload["timespan"] == "D"
       assert payload["count"] == 30
       assert payload["start_time"] == 1_767_225_600_000
+      assert payload["adjust_type"] == "PRE_ADJ"
       Req.Test.json(conn, %{"result" => []})
     end)
 
-    Stock.bars(client, "AAPL", "D", count: 30, start_time: 1_767_225_600_000)
+    Stock.bars(client, "AAPL", "D",
+      count: 30,
+      start_time: 1_767_225_600_000,
+      adjust_type: "PRE_ADJ"
+    )
   end
 
   test "batch_bars/4 posts a symbol array", %{stub: stub, client: client} do
