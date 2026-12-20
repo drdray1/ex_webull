@@ -83,6 +83,7 @@ defmodule ExWebull.MixProject do
         "Trading & Accounts": [
           ExWebull.Account,
           ExWebull.Assets,
+          ExWebull.Options,
           ExWebull.Trading
         ],
         Instruments: [
