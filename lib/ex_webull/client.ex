@@ -38,7 +38,8 @@ defmodule ExWebull.Client do
 
     - `:access_token` — value for the `x-access-token` header.
     - `:base_url` — override the HTTP base URL (default from app config).
-    - `:api_version` — `x-version` header value (default `"v2"`).
+    - `:api_version` — `x-version` header value (default `"v3"`; the API
+      still accepts `"v2"`).
     - `:signature_algorithm` — request signing scheme: `"HMAC-SHA256"`
       (default) or `"HMAC-SHA1"` (legacy; aliases such as `:sha256` work
       too). App config `:signature_algorithm` sets the default for every
@@ -55,7 +56,7 @@ defmodule ExWebull.Client do
     headers =
       [
         {"content-type", "application/json"},
-        {"x-version", Keyword.get(opts, :api_version, "v2")}
+        {"x-version", Keyword.get(opts, :api_version, "v3")}
       ]
       |> maybe_token(Keyword.get(opts, :access_token))
 

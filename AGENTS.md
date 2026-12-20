@@ -1,7 +1,7 @@
 # ExWebull
 
 Elixir client for the [Webull OpenAPI](https://developer.webull.com/apis/docs/),
-current `x-version: v2` surface:
+current `x-version: v3` surface:
 
 - **Trading** — unified place/preview/replace/cancel and batch place across
   equities, options, futures, crypto, and event contracts; order history and

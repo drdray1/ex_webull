@@ -14,7 +14,7 @@ defmodule ExWebull.NewsTest do
   } do
     Req.Test.expect(stub, fn conn ->
       assert conn.method == "POST"
-      assert conn.request_path == "/openapi/news/summary"
+      assert conn.request_path == "/market-data/news/summaries/get"
       {:ok, body, conn} = Plug.Conn.read_body(conn)
       payload = Jason.decode!(body)
       assert [%{"category" => "US_STOCK", "symbols" => ["AAPL"]}] = payload["category_symbols"]

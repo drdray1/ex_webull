@@ -12,7 +12,7 @@ defmodule ExWebull.InstrumentsTest do
 
   test "stocks/2 defaults category and joins a symbol list", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/instrument/stock/list"
+      assert conn.request_path == "/trading/instruments/stocks/profiles/list"
       q = query(conn)
       assert q["category"] == "US_STOCK"
       assert q["symbols"] == "AAPL,TSLA"
@@ -27,7 +27,7 @@ defmodule ExWebull.InstrumentsTest do
 
   test "options/2 forwards contract filters", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/instrument/option/contracts"
+      assert conn.request_path == "/trading/instruments/options/contracts/list"
       q = query(conn)
       assert q["category"] == "US_OPTION"
       assert q["underlying_symbols"] == "AAPL"
@@ -56,7 +56,7 @@ defmodule ExWebull.InstrumentsTest do
 
   test "options/2 forwards remaining contract filters verbatim", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/instrument/option/contracts"
+      assert conn.request_path == "/trading/instruments/options/contracts/list"
       q = query(conn)
       assert q["category"] == "US_OPTION"
       assert q["status"] == "DELISTING"
@@ -86,7 +86,7 @@ defmodule ExWebull.InstrumentsTest do
 
   test "options/2 drops an empty underlying_symbols list", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/instrument/option/contracts"
+      assert conn.request_path == "/trading/instruments/options/contracts/list"
       q = query(conn)
       assert q["category"] == "US_OPTION"
       refute Map.has_key?(q, "underlying_symbols")
@@ -107,7 +107,7 @@ defmodule ExWebull.InstrumentsTest do
 
   test "stocks/2 drops an empty symbols list", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/instrument/stock/list"
+      assert conn.request_path == "/trading/instruments/stocks/profiles/list"
       q = query(conn)
       assert q["category"] == "US_STOCK"
       refute Map.has_key?(q, "symbols")
@@ -128,7 +128,7 @@ defmodule ExWebull.InstrumentsTest do
 
   test "futures/2 drops an empty symbols list", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/instrument/futures/list"
+      assert conn.request_path == "/trading/instruments/futures/contracts/list"
       q = query(conn)
       assert q["category"] == "US_FUTURES"
       refute Map.has_key?(q, "symbols")
@@ -149,7 +149,7 @@ defmodule ExWebull.InstrumentsTest do
 
   test "futures lookups default the category", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/instrument/futures/list"
+      assert conn.request_path == "/trading/instruments/futures/contracts/list"
       assert query(conn)["category"] == "US_FUTURES"
       assert query(conn)["symbols"] == "SILZ5,6BM6"
       Req.Test.json(conn, [])
@@ -158,7 +158,7 @@ defmodule ExWebull.InstrumentsTest do
     ExWebull.Instruments.futures(client, symbols: ["SILZ5", "6BM6"])
 
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/instrument/futures/products"
+      assert conn.request_path == "/trading/instruments/futures/product-codes/list"
       assert query(conn)["product_class_id"] == "7"
       Req.Test.json(conn, [])
     end)
@@ -166,7 +166,7 @@ defmodule ExWebull.InstrumentsTest do
     ExWebull.Instruments.futures_products(client, product_class_id: 7)
 
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/instrument/futures/product-classes"
+      assert conn.request_path == "/trading/instruments/futures/product-classes/list"
       Req.Test.json(conn, [])
     end)
 
@@ -175,7 +175,7 @@ defmodule ExWebull.InstrumentsTest do
 
   test "crypto/2 defaults US_CRYPTO", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/instrument/crypto/list"
+      assert conn.request_path == "/trading/instruments/crypto/profiles/list"
       assert query(conn)["category"] == "US_CRYPTO"
       Req.Test.json(conn, [])
     end)
@@ -185,14 +185,14 @@ defmodule ExWebull.InstrumentsTest do
 
   test "event contract lookups hit their paths", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/instrument/event/categories"
+      assert conn.request_path == "/trading/instruments/event-contracts/categories/list"
       Req.Test.json(conn, [])
     end)
 
     ExWebull.Instruments.event_categories(client)
 
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/instrument/event/series/list"
+      assert conn.request_path == "/trading/instruments/event-contracts/series/list"
       assert query(conn)["category"] == "ECONOMICS"
       Req.Test.json(conn, [])
     end)
@@ -200,7 +200,7 @@ defmodule ExWebull.InstrumentsTest do
     ExWebull.Instruments.event_series(client, category: "ECONOMICS")
 
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/instrument/event/events"
+      assert conn.request_path == "/trading/instruments/event-contracts/events/list"
       assert query(conn)["series_symbol"] == "JOBS"
       assert query(conn)["status"] == "ACTIVE"
       Req.Test.json(conn, [])
@@ -209,7 +209,7 @@ defmodule ExWebull.InstrumentsTest do
     ExWebull.Instruments.event_events(client, "JOBS", status: "ACTIVE")
 
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/instrument/event/market/list"
+      assert conn.request_path == "/trading/instruments/event-contracts/markets/list"
       assert query(conn)["series_symbol"] == "JOBS"
       Req.Test.json(conn, [])
     end)
@@ -219,9 +219,9 @@ defmodule ExWebull.InstrumentsTest do
 
   test "company and analyst lookups default US_STOCK", %{stub: stub, client: client} do
     for {fun, path} <- [
-          {:company_profile, "/openapi/instrument/company/profile"},
-          {:analyst_rating, "/openapi/instrument/analyst/rating"},
-          {:analyst_target_price, "/openapi/instrument/analyst/target-price"}
+          {:company_profile, "/market-data/fundamentals/company-profiles/get"},
+          {:analyst_rating, "/market-data/fundamentals/analysis/ratings/get"},
+          {:analyst_target_price, "/market-data/fundamentals/analysis/target-prices/get"}
         ] do
       Req.Test.expect(stub, fn conn ->
         assert conn.request_path == path
@@ -240,13 +240,13 @@ defmodule ExWebull.InstrumentsTest do
     client: client
   } do
     calls = [
-      {"/openapi/instrument/stock/list", "US_STOCK",
+      {"/trading/instruments/stocks/profiles/list", "US_STOCK",
        fn -> ExWebull.Instruments.stocks(client) end},
-      {"/openapi/instrument/option/contracts", "US_OPTION",
+      {"/trading/instruments/options/contracts/list", "US_OPTION",
        fn -> ExWebull.Instruments.options(client) end},
-      {"/openapi/instrument/futures/list", "US_FUTURES",
+      {"/trading/instruments/futures/contracts/list", "US_FUTURES",
        fn -> ExWebull.Instruments.futures(client) end},
-      {"/openapi/instrument/futures/products", "US_FUTURES",
+      {"/trading/instruments/futures/product-codes/list", "US_FUTURES",
        fn -> ExWebull.Instruments.futures_products(client) end}
     ]
 
@@ -263,7 +263,7 @@ defmodule ExWebull.InstrumentsTest do
 
   test "event lookups omit absent filters entirely", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/instrument/event/series/list"
+      assert conn.request_path == "/trading/instruments/event-contracts/series/list"
       assert conn.query_string == ""
       Req.Test.json(conn, [])
     end)
@@ -271,7 +271,7 @@ defmodule ExWebull.InstrumentsTest do
     assert {:ok, _} = ExWebull.Instruments.event_series(client)
 
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/instrument/event/events"
+      assert conn.request_path == "/trading/instruments/event-contracts/events/list"
       assert conn.query_string == "series_symbol=JOBS"
       Req.Test.json(conn, [])
     end)
@@ -320,7 +320,7 @@ defmodule ExWebull.InstrumentsTest do
     third = contract_row(%{"instrument_id" => "INST-3"})
 
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/instrument/option/contracts"
+      assert conn.request_path == "/trading/instruments/options/contracts/list"
       q = query(conn)
       assert q["category"] == "US_OPTION"
       assert q["underlying_symbols"] == "AAPL"

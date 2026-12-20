@@ -1,6 +1,6 @@
 defmodule ExWebull.Assets do
   @moduledoc """
-  Account balances and positions — `/openapi/assets/*`.
+  Account balances and positions — `/trading/assets/*`.
 
   Option positions carry an `"option_strategy"` and a `"legs"` array
   describing the contracts held:
@@ -34,13 +34,13 @@ defmodule ExWebull.Assets do
   @type client :: Req.Request.t()
   @type response :: {:ok, term()} | {:error, term()}
 
-  @doc "Account balance and buying power (`GET /openapi/assets/balance`)."
+  @doc "Account balance and buying power (`GET /trading/assets/balances/get`)."
   @spec balance(client(), String.t()) :: response()
   def balance(client, account_id),
-    do: Request.get(client, "/openapi/assets/balance", account_id: account_id)
+    do: Request.get(client, "/trading/assets/balances/get", account_id: account_id)
 
   @doc """
-  Positions, with cost basis and option legs (`GET /openapi/assets/positions`).
+  Positions, with cost basis and option legs (`GET /trading/assets/positions/list`).
 
   One entry per held position, whatever the `instrument_type` —
   `"EQUITY"`, `"OPTION"`, `"FUTURES"`, `"CRYPTO"`, or `"EVENT"`. Every
@@ -51,5 +51,5 @@ defmodule ExWebull.Assets do
   """
   @spec positions(client(), String.t()) :: response()
   def positions(client, account_id),
-    do: Request.get(client, "/openapi/assets/positions", account_id: account_id)
+    do: Request.get(client, "/trading/assets/positions/list", account_id: account_id)
 end

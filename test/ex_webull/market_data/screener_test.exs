@@ -13,7 +13,7 @@ defmodule ExWebull.MarketData.ScreenerTest do
 
   test "gainers_losers/2 applies documented defaults", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/market-data/screener/gainers-losers"
+      assert conn.request_path == "/market-data/screeners/gainers-losers/list"
       q = query(conn)
       assert q["category"] == "US_STOCK"
       assert q["rank_type"] == "DAY_1"
@@ -41,7 +41,7 @@ defmodule ExWebull.MarketData.ScreenerTest do
     client: client
   } do
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/market-data/screener/top-active"
+      assert conn.request_path == "/market-data/screeners/top-actives/list"
       assert query(conn)["rank_type"] == "TURNOVER"
       Req.Test.json(conn, [])
     end)
@@ -49,14 +49,14 @@ defmodule ExWebull.MarketData.ScreenerTest do
     Screener.top_active(client, rank_type: "TURNOVER")
 
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/market-data/screener/high-dividend"
+      assert conn.request_path == "/market-data/screeners/high-dividend-ranks/list"
       Req.Test.json(conn, [])
     end)
 
     Screener.high_dividend(client)
 
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/market-data/screener/52whl"
+      assert conn.request_path == "/market-data/screeners/week52-high-low/list"
       assert query(conn)["rank_type"] == "NEW_HIGH"
       Req.Test.json(conn, [])
     end)
@@ -66,7 +66,7 @@ defmodule ExWebull.MarketData.ScreenerTest do
 
   test "market_sectors/2 and market_sector_detail/3", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/market-data/screener/market-sectors"
+      assert conn.request_path == "/market-data/screeners/market-sectors/list"
       assert query(conn)["agg_type"] == "VOLUME"
       Req.Test.json(conn, [])
     end)
@@ -74,7 +74,7 @@ defmodule ExWebull.MarketData.ScreenerTest do
     Screener.market_sectors(client, agg_type: "VOLUME")
 
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/market-data/screener/market-sectors-detail"
+      assert conn.request_path == "/market-data/screeners/market-sectors/get"
       q = query(conn)
       assert q["sector_id"] == "SEC-1"
       assert q["period"] == "MO3"
@@ -86,10 +86,11 @@ defmodule ExWebull.MarketData.ScreenerTest do
 
   test "screeners default the category when opts are omitted", %{stub: stub, client: client} do
     calls = [
-      {"/openapi/market-data/screener/top-active", fn -> Screener.top_active(client) end},
-      {"/openapi/market-data/screener/52whl", fn -> Screener.week_52_high_low(client) end},
-      {"/openapi/market-data/screener/market-sectors", fn -> Screener.market_sectors(client) end},
-      {"/openapi/market-data/screener/market-sectors-detail",
+      {"/market-data/screeners/top-actives/list", fn -> Screener.top_active(client) end},
+      {"/market-data/screeners/week52-high-low/list",
+       fn -> Screener.week_52_high_low(client) end},
+      {"/market-data/screeners/market-sectors/list", fn -> Screener.market_sectors(client) end},
+      {"/market-data/screeners/market-sectors/get",
        fn -> Screener.market_sector_detail(client, "SEC-1") end}
     ]
 

@@ -55,11 +55,11 @@ defmodule ExWebull.OAuth do
   end
 
   @doc """
-  Exchanges an authorization code for tokens (`POST /openapi/oauth2/token`).
+  Exchanges an authorization code for tokens (`POST /oauth2/tokens/create`).
   """
   @spec create_token(client(), String.t(), String.t(), String.t()) :: response()
   def create_token(client, client_id, client_secret, code) do
-    Request.post(client, "/openapi/oauth2/token", %{
+    Request.post(client, "/oauth2/tokens/create", %{
       client_id: client_id,
       client_secret: client_secret,
       grant_type: "authorization_code",
@@ -67,10 +67,10 @@ defmodule ExWebull.OAuth do
     })
   end
 
-  @doc "Refreshes an access token (`POST /openapi/oauth2/token`)."
+  @doc "Refreshes an access token (`POST /oauth2/tokens/create`)."
   @spec refresh_token(client(), String.t(), String.t(), String.t()) :: response()
   def refresh_token(client, client_id, client_secret, refresh_token) do
-    Request.post(client, "/openapi/oauth2/token", %{
+    Request.post(client, "/oauth2/tokens/create", %{
       client_id: client_id,
       client_secret: client_secret,
       grant_type: "refresh_token",

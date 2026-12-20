@@ -2,7 +2,7 @@
 
 An Elixir client for the [Webull OpenAPI](https://developer.webull.com/apis/docs/).
 
-Covers the current (`x-version: v2`) API surface:
+Covers the current (`x-version: v3`) API surface:
 
 - **Trading** — unified order placement, preview, replace, cancel, and
   batch place across equities, options, futures, crypto, and event
@@ -21,8 +21,9 @@ Covers the current (`x-version: v2`) API surface:
 
 All signed requests use Webull's HMAC-SHA256 scheme by default — the
 legacy HMAC-SHA1 scheme stays available through the `:signature_algorithm`
-client option — verified against the worked example and reference
-vectors in the signature docs.
+client option. The SHA256 scheme is verified against the worked example
+in the signature docs; the legacy scheme against the Python-SDK
+reference vectors.
 
 ## Installation
 

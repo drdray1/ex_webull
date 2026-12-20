@@ -17,14 +17,14 @@ defmodule ExWebull.MarketData.WatchlistTest do
   test "list/1 and instruments/2 are GETs", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
       assert conn.method == "GET"
-      assert conn.request_path == "/openapi/market-data/watchlist/list"
+      assert conn.request_path == "/market-data/watchlists/list"
       Req.Test.json(conn, [])
     end)
 
     Watchlist.list(client)
 
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/market-data/watchlist/instruments/list"
+      assert conn.request_path == "/market-data/watchlists/instruments/list"
       assert conn.query_string == "watchlist_id=WL-1"
       Req.Test.json(conn, [])
     end)
@@ -34,7 +34,7 @@ defmodule ExWebull.MarketData.WatchlistTest do
 
   test "create/3 omits an unset sort", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/market-data/watchlist/create"
+      assert conn.request_path == "/market-data/watchlists/create"
       {payload, conn} = body(conn)
       assert payload["name"] == "Tech"
       refute Map.has_key?(payload, "sort")
@@ -46,7 +46,7 @@ defmodule ExWebull.MarketData.WatchlistTest do
 
   test "update/3 sends only what was passed", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/market-data/watchlist/update"
+      assert conn.request_path == "/market-data/watchlists/update"
       {payload, conn} = body(conn)
       assert payload == %{"watchlist_id" => "WL-1", "name" => "Renamed"}
       Req.Test.json(conn, %{})
@@ -57,7 +57,7 @@ defmodule ExWebull.MarketData.WatchlistTest do
 
   test "delete/2 posts the watchlist id", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/market-data/watchlist/delete"
+      assert conn.request_path == "/market-data/watchlists/delete"
       {payload, conn} = body(conn)
       assert payload == %{"watchlist_id" => "WL-1"}
       Req.Test.json(conn, %{})
@@ -68,9 +68,9 @@ defmodule ExWebull.MarketData.WatchlistTest do
 
   test "instrument mutations wrap a single instrument into a list", %{stub: stub, client: client} do
     for {fun, path} <- [
-          {:add_instruments, "/openapi/market-data/watchlist/instruments/add"},
-          {:remove_instruments, "/openapi/market-data/watchlist/instruments/remove"},
-          {:update_instruments, "/openapi/market-data/watchlist/instruments/update"}
+          {:add_instruments, "/market-data/watchlists/instruments/add"},
+          {:remove_instruments, "/market-data/watchlists/instruments/remove"},
+          {:update_instruments, "/market-data/watchlists/instruments/update"}
         ] do
       Req.Test.expect(stub, fn conn ->
         assert conn.request_path == path

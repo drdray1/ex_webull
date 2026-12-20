@@ -17,9 +17,9 @@ defmodule ExWebull.ClientTest do
       assert req.options.base_url == "https://example.test"
     end
 
-    test "sends x-version v2 by default and honours an override" do
-      assert header(Client.new("ak", "sk"), "x-version") == ["v2"]
-      assert header(Client.new("ak", "sk", api_version: "v1"), "x-version") == ["v1"]
+    test "sends x-version v3 by default and honours an override" do
+      assert header(Client.new("ak", "sk"), "x-version") == ["v3"]
+      assert header(Client.new("ak", "sk", api_version: "v2"), "x-version") == ["v2"]
     end
 
     test "sets x-access-token only when one is given" do
@@ -122,36 +122,9 @@ defmodule ExWebull.ClientTest do
       end
     end
 
-    # Single test on purpose: same shared-env-key race as the timeout test.
-    test "signature_algorithm/0 defaults to HMAC-SHA256 and is configurable" do
-      previous = Application.get_env(:ex_webull, :config, [])
-
-      assert Client.signature_algorithm() == "HMAC-SHA256"
-
-      assert Client.new("ak", "sk").options[:webull_signature_algorithm] == "HMAC-SHA256"
-
-      # A per-client :signature_algorithm option wins, aliases included.
-      legacy = Client.new("ak", "sk", signature_algorithm: "HMAC-SHA1")
-      assert legacy.options[:webull_signature_algorithm] == "HMAC-SHA1"
-
-      Application.put_env(
-        :ex_webull,
-        :config,
-        Keyword.put(previous, :signature_algorithm, "HMAC-SHA1")
-      )
-
-      try do
-        assert Client.signature_algorithm() == "HMAC-SHA1"
-
-        assert Client.new("ak", "sk").options[:webull_signature_algorithm] == "HMAC-SHA1"
-
-        # The per-client option still overrides the app config.
-        sha256 = Client.new("ak", "sk", signature_algorithm: :sha256)
-        assert sha256.options[:webull_signature_algorithm] == "HMAC-SHA256"
-      after
-        Application.put_env(:ex_webull, :config, previous)
-      end
-    end
+    # NOTE: the :signature_algorithm config-override test lives in its own
+    # (sync) module below: it mutates the shared env key this module's
+    # async siblings read, so it must not run concurrently with them.
   end
 
   describe "handle_response/1" do
@@ -186,6 +159,48 @@ defmodule ExWebull.ClientTest do
     test "transport error -> :connection_error" do
       assert {:error, {:connection_error, :timeout}} =
                Client.handle_response({:error, :timeout})
+    end
+  end
+end
+
+# Sync on purpose (documented exception to the async rule): this test flips
+# the shared `:ex_webull, :config` env key `:signature_algorithm`, which
+# async modules such as ExWebull.AuthTest read whenever they build a test
+# client. Running concurrently with them could make those clients sign with
+# HMAC-SHA1 for the duration of the window and break their `["HMAC-SHA256"]`
+# header assertions, so the env mutation must not race.
+defmodule ExWebull.ClientSignatureAlgorithmConfigTest do
+  use ExUnit.Case, async: false
+
+  alias ExWebull.Client
+
+  test "signature_algorithm/0 defaults to HMAC-SHA256 and is configurable" do
+    previous = Application.get_env(:ex_webull, :config, [])
+
+    assert Client.signature_algorithm() == "HMAC-SHA256"
+
+    assert Client.new("ak", "sk").options[:webull_signature_algorithm] == "HMAC-SHA256"
+
+    # A per-client :signature_algorithm option wins, aliases included.
+    legacy = Client.new("ak", "sk", signature_algorithm: "HMAC-SHA1")
+    assert legacy.options[:webull_signature_algorithm] == "HMAC-SHA1"
+
+    Application.put_env(
+      :ex_webull,
+      :config,
+      Keyword.put(previous, :signature_algorithm, "HMAC-SHA1")
+    )
+
+    try do
+      assert Client.signature_algorithm() == "HMAC-SHA1"
+
+      assert Client.new("ak", "sk").options[:webull_signature_algorithm] == "HMAC-SHA1"
+
+      # The per-client option still overrides the app config.
+      sha256 = Client.new("ak", "sk", signature_algorithm: :sha256)
+      assert sha256.options[:webull_signature_algorithm] == "HMAC-SHA256"
+    after
+      Application.put_env(:ex_webull, :config, previous)
     end
   end
 end

@@ -14,7 +14,7 @@ defmodule ExWebull.MarketData.AssetClassesTest do
   describe "options" do
     test "snapshot/3 joins OCC symbols", %{stub: stub, client: client} do
       Req.Test.expect(stub, fn conn ->
-        assert conn.request_path == "/openapi/market-data/option/snapshot"
+        assert conn.request_path == "/market-data/options/snapshots/list"
         q = query(conn)
         assert q["symbols"] == "AAPL260619C00180000,AAPL260619P00170000"
         assert q["category"] == "US_OPTION"
@@ -27,7 +27,7 @@ defmodule ExWebull.MarketData.AssetClassesTest do
 
     test "tick/4 sends count", %{stub: stub, client: client} do
       Req.Test.expect(stub, fn conn ->
-        assert conn.request_path == "/openapi/market-data/option/tick"
+        assert conn.request_path == "/market-data/options/ticks/list"
         q = query(conn)
         assert q["symbol"] == "AAPL260619C00180000"
         assert q["count"] == "500"
@@ -39,7 +39,7 @@ defmodule ExWebull.MarketData.AssetClassesTest do
 
     test "bars/4 drops nil options", %{stub: stub, client: client} do
       Req.Test.expect(stub, fn conn ->
-        assert conn.request_path == "/openapi/market-data/option/bars"
+        assert conn.request_path == "/market-data/options/bars/list"
         q = query(conn)
         assert q["timespan"] == "D"
         assert q["count"] == "30"
@@ -54,7 +54,7 @@ defmodule ExWebull.MarketData.AssetClassesTest do
   describe "futures" do
     test "snapshot/3 and depth/4 default US_FUTURES", %{stub: stub, client: client} do
       Req.Test.expect(stub, fn conn ->
-        assert conn.request_path == "/openapi/market-data/futures/snapshot"
+        assert conn.request_path == "/market-data/futures/snapshots/list"
         assert query(conn)["category"] == "US_FUTURES"
         assert query(conn)["symbols"] == "SILZ5,6BM6"
         Req.Test.json(conn, [])
@@ -63,7 +63,7 @@ defmodule ExWebull.MarketData.AssetClassesTest do
       Futures.snapshot(client, ["SILZ5", "6BM6"])
 
       Req.Test.expect(stub, fn conn ->
-        assert conn.request_path == "/openapi/market-data/futures/depth"
+        assert conn.request_path == "/market-data/futures/depths/list"
         assert query(conn)["depth"] == "5"
         Req.Test.json(conn, %{})
       end)
@@ -73,7 +73,7 @@ defmodule ExWebull.MarketData.AssetClassesTest do
 
     test "tick/4, bars/5 and footprint/4 send required params", %{stub: stub, client: client} do
       Req.Test.expect(stub, fn conn ->
-        assert conn.request_path == "/openapi/market-data/futures/tick"
+        assert conn.request_path == "/market-data/futures/ticks/list"
         assert query(conn)["count"] == "200"
         Req.Test.json(conn, %{})
       end)
@@ -81,7 +81,7 @@ defmodule ExWebull.MarketData.AssetClassesTest do
       Futures.tick(client, "SILZ5", 200)
 
       Req.Test.expect(stub, fn conn ->
-        assert conn.request_path == "/openapi/market-data/futures/bars"
+        assert conn.request_path == "/market-data/futures/bars/list"
         q = query(conn)
         assert q["timespan"] == "M5"
         assert q["count"] == "100"
@@ -91,7 +91,7 @@ defmodule ExWebull.MarketData.AssetClassesTest do
       Futures.bars(client, "SILZ5", "M5", 100)
 
       Req.Test.expect(stub, fn conn ->
-        assert conn.request_path == "/openapi/market-data/futures/footprint"
+        assert conn.request_path == "/market-data/futures/footprints/list"
         assert query(conn)["timespan"] == "S15"
         Req.Test.json(conn, %{})
       end)
@@ -103,7 +103,7 @@ defmodule ExWebull.MarketData.AssetClassesTest do
   describe "crypto" do
     test "snapshot/3 and bars/4 default US_CRYPTO", %{stub: stub, client: client} do
       Req.Test.expect(stub, fn conn ->
-        assert conn.request_path == "/openapi/market-data/crypto/snapshot"
+        assert conn.request_path == "/market-data/crypto/snapshots/list"
         assert query(conn)["category"] == "US_CRYPTO"
         Req.Test.json(conn, [])
       end)
@@ -111,7 +111,7 @@ defmodule ExWebull.MarketData.AssetClassesTest do
       Crypto.snapshot(client, "BTCUSD")
 
       Req.Test.expect(stub, fn conn ->
-        assert conn.request_path == "/openapi/market-data/crypto/bars"
+        assert conn.request_path == "/market-data/crypto/bars/list"
         q = query(conn)
         assert q["timespan"] == "M1"
         assert q["real_time_required"] == "false"
@@ -125,7 +125,7 @@ defmodule ExWebull.MarketData.AssetClassesTest do
   describe "event contracts" do
     test "snapshot, depth, tick and bars default US_EVENT", %{stub: stub, client: client} do
       Req.Test.expect(stub, fn conn ->
-        assert conn.request_path == "/openapi/market-data/event/snapshot"
+        assert conn.request_path == "/market-data/event-contracts/snapshots/list"
         assert query(conn)["category"] == "US_EVENT"
         Req.Test.json(conn, [])
       end)
@@ -133,7 +133,7 @@ defmodule ExWebull.MarketData.AssetClassesTest do
       Event.snapshot(client, "EVT-1")
 
       Req.Test.expect(stub, fn conn ->
-        assert conn.request_path == "/openapi/market-data/event/depth"
+        assert conn.request_path == "/market-data/event-contracts/depths/list"
         assert query(conn)["depth"] == "20"
         Req.Test.json(conn, %{})
       end)
@@ -141,7 +141,7 @@ defmodule ExWebull.MarketData.AssetClassesTest do
       Event.depth(client, "EVT-1", depth: 20)
 
       Req.Test.expect(stub, fn conn ->
-        assert conn.request_path == "/openapi/market-data/event/tick"
+        assert conn.request_path == "/market-data/event-contracts/ticks/list"
         assert query(conn)["count"] == "50"
         Req.Test.json(conn, %{})
       end)
@@ -149,7 +149,7 @@ defmodule ExWebull.MarketData.AssetClassesTest do
       Event.tick(client, "EVT-1", count: 50)
 
       Req.Test.expect(stub, fn conn ->
-        assert conn.request_path == "/openapi/market-data/event/bars"
+        assert conn.request_path == "/market-data/event-contracts/bars/list"
         assert query(conn)["timespan"] == "M15"
         Req.Test.json(conn, %{})
       end)
@@ -160,12 +160,14 @@ defmodule ExWebull.MarketData.AssetClassesTest do
 
   test "asset-class defaults apply when opts are omitted", %{stub: stub, client: client} do
     calls = [
-      {"/openapi/market-data/option/bars", "US_OPTION",
+      {"/market-data/options/bars/list", "US_OPTION",
        fn -> Option.bars(client, "AAPL260619C00180000", "D") end},
-      {"/openapi/market-data/crypto/bars", "US_CRYPTO",
+      {"/market-data/crypto/bars/list", "US_CRYPTO",
        fn -> Crypto.bars(client, "BTCUSD", "D") end},
-      {"/openapi/market-data/event/depth", "US_EVENT", fn -> Event.depth(client, "EVT-1") end},
-      {"/openapi/market-data/event/tick", "US_EVENT", fn -> Event.tick(client, "EVT-1") end}
+      {"/market-data/event-contracts/depths/list", "US_EVENT",
+       fn -> Event.depth(client, "EVT-1") end},
+      {"/market-data/event-contracts/ticks/list", "US_EVENT",
+       fn -> Event.tick(client, "EVT-1") end}
     ]
 
     for {path, category, call} <- calls do

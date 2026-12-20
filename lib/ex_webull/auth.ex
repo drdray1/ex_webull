@@ -150,10 +150,16 @@ defmodule ExWebull.Auth do
   @doc """
   Same as `compute_signature/4`, but takes the signing scheme
   explicitly: `"HMAC-SHA256"` or `"HMAC-SHA1"` (aliases such as `:sha256`
-  are accepted; see `normalize_algorithm/1`).
+  are accepted, and `nil` selects the default; see
+  `normalize_algorithm/1`).
   """
-  @spec compute_signature(map(), String.t(), String.t() | nil, String.t(), String.t() | atom()) ::
-          String.t()
+  @spec compute_signature(
+          map(),
+          String.t(),
+          String.t() | nil,
+          String.t(),
+          String.t() | atom() | nil
+        ) :: String.t()
   def compute_signature(sign_params, uri, body, app_secret, algorithm) do
     algorithm = normalize_algorithm(algorithm)
     sign_string = build_sign_string(sign_params, uri, body, algorithm)

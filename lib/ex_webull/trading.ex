@@ -1,6 +1,6 @@
 defmodule ExWebull.Trading do
   @moduledoc """
-  Order placement and query — `/openapi/trade/order/*`.
+  Order placement and query — `/trading/orders/*`.
 
   One set of endpoints covers every asset class. Orders are
   differentiated by `instrument_type`: `EQUITY`, `OPTION`, `FUTURES`,
@@ -54,7 +54,7 @@ defmodule ExWebull.Trading do
   # ---- Placement ----------------------------------------------------------
 
   @doc """
-  Places one or more orders (`POST /openapi/trade/order/place`).
+  Places one or more orders (`POST /trading/orders/place`).
 
   `new_orders` is an order map or a list of them. Pass
   `:client_combo_order_id` when `combo_type` is not `NORMAL`; the server
@@ -62,7 +62,7 @@ defmodule ExWebull.Trading do
   """
   @spec place_order(client(), String.t(), map() | [map()], keyword()) :: response()
   def place_order(client, account_id, new_orders, opts \\ []) do
-    Request.post(client, "/openapi/trade/order/place", %{
+    Request.post(client, "/trading/orders/place", %{
       account_id: account_id,
       client_combo_order_id: Keyword.get(opts, :client_combo_order_id),
       new_orders: List.wrap(new_orders)
@@ -70,13 +70,13 @@ defmodule ExWebull.Trading do
   end
 
   @doc """
-  Previews orders before placement (`POST /openapi/trade/order/preview`).
+  Previews orders before placement (`POST /trading/orders/preview`).
 
   Returns estimated amount and cost. Not supported for crypto.
   """
   @spec preview_order(client(), String.t(), map() | [map()], keyword()) :: response()
   def preview_order(client, account_id, new_orders, opts \\ []) do
-    Request.post(client, "/openapi/trade/order/preview", %{
+    Request.post(client, "/trading/orders/preview", %{
       account_id: account_id,
       client_combo_order_id: Keyword.get(opts, :client_combo_order_id),
       new_orders: List.wrap(new_orders)
@@ -84,35 +84,35 @@ defmodule ExWebull.Trading do
   end
 
   @doc """
-  Submits up to 50 orders at once (`POST /openapi/trade/order/batch-place`).
+  Submits up to 50 orders at once (`POST /trading/orders/batch-place`).
 
   Stocks only, and not enabled for all accounts.
   """
   @spec batch_place_orders(client(), String.t(), [map()]) :: response()
   def batch_place_orders(client, account_id, batch_orders) do
-    Request.post(client, "/openapi/trade/order/batch-place", %{
+    Request.post(client, "/trading/orders/batch-place", %{
       account_id: account_id,
       batch_orders: List.wrap(batch_orders)
     })
   end
 
   @doc """
-  Modifies open orders (`POST /openapi/trade/order/replace`).
+  Modifies open orders (`POST /trading/orders/replace`).
 
   Equities, options, and futures. Not supported for crypto.
   """
   @spec replace_order(client(), String.t(), map() | [map()]) :: response()
   def replace_order(client, account_id, modify_orders) do
-    Request.post(client, "/openapi/trade/order/replace", %{
+    Request.post(client, "/trading/orders/replace", %{
       account_id: account_id,
       modify_orders: List.wrap(modify_orders)
     })
   end
 
-  @doc "Cancels an order by client order id (`POST /openapi/trade/order/cancel`)."
+  @doc "Cancels an order by client order id (`POST /trading/orders/cancel`)."
   @spec cancel_order(client(), String.t(), String.t()) :: response()
   def cancel_order(client, account_id, client_order_id) do
-    Request.post(client, "/openapi/trade/order/cancel", %{
+    Request.post(client, "/trading/orders/cancel", %{
       account_id: account_id,
       client_order_id: client_order_id
     })
@@ -121,7 +121,7 @@ defmodule ExWebull.Trading do
   # ---- Query --------------------------------------------------------------
 
   @doc """
-  Order history (`GET /openapi/trade/order/history`).
+  Order history (`GET /trading/orders/historical-orders/list`).
 
   Defaults to the last 7 days. Group orders are returned together, so a
   page may contain more than `:page_size` orders.
@@ -135,7 +135,7 @@ defmodule ExWebull.Trading do
   """
   @spec order_history(client(), String.t(), keyword()) :: response()
   def order_history(client, account_id, opts \\ []) do
-    Request.get(client, "/openapi/trade/order/history",
+    Request.get(client, "/trading/orders/historical-orders/list",
       account_id: account_id,
       start_date: opts[:start_date],
       end_date: opts[:end_date],
@@ -145,7 +145,7 @@ defmodule ExWebull.Trading do
   end
 
   @doc """
-  Pending orders (`GET /openapi/trade/order/open`).
+  Pending orders (`GET /trading/orders/open-orders/list`).
 
   May lag behind real time; use `order_detail/3` for the current status
   of a specific order.
@@ -157,24 +157,24 @@ defmodule ExWebull.Trading do
   """
   @spec open_orders(client(), String.t(), keyword()) :: response()
   def open_orders(client, account_id, opts \\ []) do
-    Request.get(client, "/openapi/trade/order/open",
+    Request.get(client, "/trading/orders/open-orders/list",
       account_id: account_id,
       page_size: opts[:page_size],
       last_client_order_id: opts[:last_client_order_id]
     )
   end
 
-  @doc "Order detail by client order id (`GET /openapi/trade/order/detail`)."
+  @doc "Order detail by client order id (`GET /trading/orders/get`)."
   @spec order_detail(client(), String.t(), String.t()) :: response()
   def order_detail(client, account_id, client_order_id) do
-    Request.get(client, "/openapi/trade/order/detail",
+    Request.get(client, "/trading/orders/get",
       account_id: account_id,
       client_order_id: client_order_id
     )
   end
 
   @doc """
-  Account activity records (`GET /openapi/trading/activity/list`).
+  Account activity records (`GET /trading/activities/cash-activities/list`).
 
   The settlement-side ledger — trades, commissions, fees, journals,
   interest — for reconciling against what `order_history/3` reports.
@@ -190,7 +190,7 @@ defmodule ExWebull.Trading do
   """
   @spec activities(client(), String.t(), keyword()) :: response()
   def activities(client, account_id, opts \\ []) do
-    Request.get(client, "/openapi/trading/activity/list",
+    Request.get(client, "/trading/activities/cash-activities/list",
       account_id: account_id,
       activity_types: opts[:activity_types],
       start_time: opts[:start_time],
