@@ -439,11 +439,13 @@ defmodule ExWebull.InstrumentsTest do
   end
 
   test "all_option_contracts/3 propagates API errors and rejects non-list bodies" do
-    {stub, client} = fresh_client(:all_option_contracts_errors)
+    {stub, _client} = fresh_client(:all_option_contracts_errors)
 
     # Req retries 5xx, so this must be a persistent stub rather than a
-    # single queued expectation.
+    # single queued expectation. A zero retry delay keeps the exhausted
+    # retries from costing real time.
     Req.Test.stub(stub, fn conn -> Plug.Conn.send_resp(conn, 500, "boom") end)
+    client = test_client(stub, retry_delay: fn _ -> 0 end)
 
     assert {:error, {:api_error, 500, _}} =
              ExWebull.Instruments.all_option_contracts(client, "AAPL")

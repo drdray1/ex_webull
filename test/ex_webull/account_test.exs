@@ -24,8 +24,19 @@ defmodule ExWebull.AccountTest do
     assert {:error, {:unauthorized, _}} = ExWebull.Account.list(client)
   end
 
-  test "500 returns :api_error", %{stub: stub, client: client} do
-    Req.Test.stub(stub, fn conn -> Plug.Conn.send_resp(conn, 500, "boom") end)
+  test "500 returns :api_error", %{stub: stub} do
+    # Zero retry delay: the default retries are still exhausted, but the
+    # backoff costs no real time.
+    attempts = :counters.new(1, [])
+
+    Req.Test.stub(stub, fn conn ->
+      :counters.add(attempts, 1, 1)
+      Plug.Conn.send_resp(conn, 500, "boom")
+    end)
+
+    client = test_client(stub, retry_delay: fn _ -> 0 end)
     assert {:error, {:api_error, 500, _}} = ExWebull.Account.list(client)
+    # Retries were exhausted: one initial attempt plus three retries.
+    assert :counters.get(attempts, 1) == 4
   end
 end
