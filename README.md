@@ -150,6 +150,13 @@ end
 # Static contract data for enrichment
 {:ok, contracts} =
   ExWebull.Instruments.options(trade, option_symbol: "AAPL260619C00180000")
+
+# Or fetch the whole chain in one call — typed rows (Date expiry,
+# Decimal strike) and expiry navigation
+{:ok, chain} = ExWebull.Instruments.all_option_contracts(trade, "AAPL")
+
+ExWebull.Instruments.option_expiries(chain)
+# => [~D[2026-01-16], ~D[2026-02-20], ~D[2026-03-20]]
 ```
 
 ### Market data
@@ -264,7 +271,7 @@ transports covering connect, stream consumption, error frames, and
 teardown. Neither transport is exercised against live Webull servers.
 
 `mix test --cover` enforces a minimum of 86%; the suite currently runs
-at 99.6%.
+at 98.9%.
 
 ## License
 
