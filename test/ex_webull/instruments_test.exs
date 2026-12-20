@@ -5,7 +5,7 @@ defmodule ExWebull.InstrumentsTest do
 
   setup do
     stub = :"instruments_stub_#{System.unique_integer([:positive])}"
-    {:ok, stub: stub, client: test_client(stub)}
+    {:ok, stub: stub, client: test_client(stub, retry: false)}
   end
 
   defp query(conn), do: URI.decode_query(conn.query_string)
@@ -36,26 +36,51 @@ defmodule ExWebull.InstrumentsTest do
       assert q["strike_price_gte"] == "150"
       assert q["page_size"] == "1000"
 
-      Req.Test.json(conn, [
-        %{
-          "instrument_id" => "INST-1",
-          "symbol" => "AAPL260619C00180000",
-          "underlying_symbol" => "AAPL",
-          "option_type" => "CALL",
-          "strike_price" => "180.00",
-          "expiration_date" => "2026-06-19",
-          "multiplier" => "100"
-        }
-      ])
+      Req.Test.json(conn, option_contracts_response())
     end)
 
-    assert {:ok, [%{"symbol" => "AAPL260619C00180000"}]} =
+    assert {:ok, [call_contract, put_contract]} =
              ExWebull.Instruments.options(client,
                underlying_symbols: "AAPL",
                option_type: "CALL",
                end_date: "2026-06-19",
                strike_price_gte: "150",
                page_size: 1000
+             )
+
+    assert call_contract["symbol"] == "AAPL260619C00180000"
+    assert call_contract["option_type"] == "CALL"
+    assert put_contract["symbol"] == "AAPL260619P00170000"
+    assert put_contract["option_type"] == "PUT"
+  end
+
+  test "options/2 forwards remaining contract filters verbatim", %{stub: stub, client: client} do
+    Req.Test.expect(stub, fn conn ->
+      assert conn.request_path == "/openapi/instrument/option/contracts"
+      q = query(conn)
+      assert q["category"] == "US_OPTION"
+      assert q["status"] == "DELISTING"
+      assert q["start_date"] == "2026-03-20"
+      assert q["root_symbol"] == "SPXW"
+      assert q["style"] == "AMERICAN"
+      assert q["strike_price_lte"] == "450"
+      assert q["ppind"] == "true"
+      assert q["show_deliverables"] == "TRUE"
+      assert q["last_instrument_id"] == "INST-9"
+
+      Req.Test.json(conn, option_contracts_response())
+    end)
+
+    assert {:ok, _contracts} =
+             ExWebull.Instruments.options(client,
+               status: "DELISTING",
+               start_date: "2026-03-20",
+               root_symbol: "SPXW",
+               style: "AMERICAN",
+               strike_price_lte: "450",
+               ppind: true,
+               show_deliverables: "TRUE",
+               last_instrument_id: "INST-9"
              )
   end
 
