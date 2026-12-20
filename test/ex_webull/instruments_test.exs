@@ -84,6 +84,60 @@ defmodule ExWebull.InstrumentsTest do
              )
   end
 
+  test "options/2 drops an empty underlying_symbols list", %{stub: stub, client: client} do
+    Req.Test.expect(stub, fn conn ->
+      assert conn.request_path == "/openapi/instrument/option/contracts"
+      q = query(conn)
+      assert q["category"] == "US_OPTION"
+      refute Map.has_key?(q, "underlying_symbols")
+      Req.Test.json(conn, [])
+    end)
+
+    assert {:ok, []} = ExWebull.Instruments.options(client, underlying_symbols: [])
+  end
+
+  test "options/2 joins a non-empty underlying_symbols list", %{stub: stub, client: client} do
+    Req.Test.expect(stub, fn conn ->
+      assert query(conn)["underlying_symbols"] == "AAPL,MSFT"
+      Req.Test.json(conn, [])
+    end)
+
+    assert {:ok, []} = ExWebull.Instruments.options(client, underlying_symbols: ["AAPL", "MSFT"])
+  end
+
+  test "stocks/2 drops an empty symbols list", %{stub: stub, client: client} do
+    Req.Test.expect(stub, fn conn ->
+      assert conn.request_path == "/openapi/instrument/stock/list"
+      q = query(conn)
+      assert q["category"] == "US_STOCK"
+      refute Map.has_key?(q, "symbols")
+      Req.Test.json(conn, [])
+    end)
+
+    assert {:ok, []} = ExWebull.Instruments.stocks(client, symbols: [], status: "OC")
+  end
+
+  test "stocks/2 joins a single-element symbol list", %{stub: stub, client: client} do
+    Req.Test.expect(stub, fn conn ->
+      assert query(conn)["symbols"] == "AAPL"
+      Req.Test.json(conn, [])
+    end)
+
+    assert {:ok, []} = ExWebull.Instruments.stocks(client, symbols: ["AAPL"])
+  end
+
+  test "futures/2 drops an empty symbols list", %{stub: stub, client: client} do
+    Req.Test.expect(stub, fn conn ->
+      assert conn.request_path == "/openapi/instrument/futures/list"
+      q = query(conn)
+      assert q["category"] == "US_FUTURES"
+      refute Map.has_key?(q, "symbols")
+      Req.Test.json(conn, [])
+    end)
+
+    assert {:ok, []} = ExWebull.Instruments.futures(client, symbols: [])
+  end
+
   test "options/2 accepts a single OCC symbol", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
       assert query(conn)["option_symbol"] == "AAPL260619C00180000"

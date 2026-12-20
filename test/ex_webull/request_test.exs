@@ -7,8 +7,13 @@ defmodule ExWebull.RequestTest do
   describe "symbols/1" do
     test "joins a list and passes a single symbol through" do
       assert Request.symbols(["AAPL", "TSLA"]) == "AAPL,TSLA"
+      assert Request.symbols(["AAPL"]) == "AAPL"
       assert Request.symbols("AAPL") == "AAPL"
-      assert Request.symbols([]) == ""
+    end
+
+    test "an empty list normalises to nil so compact/1 drops it" do
+      assert Request.symbols([]) == nil
+      assert Request.compact(symbols: Request.symbols([])) == []
     end
   end
 
