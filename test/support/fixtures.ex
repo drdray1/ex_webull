@@ -104,6 +104,34 @@ defmodule ExWebull.Fixtures do
     }
   end
 
+  @doc """
+  Returns a canned option-contracts list response for
+  `GET /openapi/instrument/option/contracts`: string-keyed contract
+  rows with string-encoded numerics, one CALL and one PUT.
+  """
+  def option_contracts_response do
+    [
+      %{
+        "instrument_id" => "INST-1",
+        "symbol" => "AAPL260619C00180000",
+        "underlying_symbol" => "AAPL",
+        "option_type" => "CALL",
+        "strike_price" => "180.00",
+        "expiration_date" => "2026-06-19",
+        "multiplier" => "100"
+      },
+      %{
+        "instrument_id" => "INST-2",
+        "symbol" => "AAPL260619P00170000",
+        "underlying_symbol" => "AAPL",
+        "option_type" => "PUT",
+        "strike_price" => "170.00",
+        "expiration_date" => "2026-06-19",
+        "multiplier" => "100"
+      }
+    ]
+  end
+
   @doc "Returns a canned error response body."
   def error_response(code \\ "40001", msg \\ "Invalid parameter") do
     %{"code" => code, "msg" => msg}
