@@ -1,16 +1,19 @@
 defmodule ExWebull.TradeEvents.ConnectionStartTest do
   @moduledoc """
-  Exercises `start_link/1` and the stream consumer against a mocked gRPC
-  channel, so no connection is opened.
+  Exercises `start_link/1` and the stream consumer against a mocked
+  `ExWebull.Transport` adapter (which stands in for the giant generated
+  `GRPC.Stub` and `ExWebull.Proto.Events.EventService.Stub` modules), so
+  no connection is opened.
 
   Why this module cannot be `async: true`: every test here starts the
   `ExWebull.TradeEvents.Connection` GenServer, and `init/1` opens the
-  stream by calling the patched `GRPC.Stub` and
-  `ExWebull.Proto.Events.EventService.Stub` modules *from the GenServer's
-  own process* (and `terminate/2` calls them again when a stream
-  closes). Private Mimic stubs are only visible to the process that set
-  them up, so the patches must be installed globally via
+  stream by calling the patched `ExWebull.Transport` functions *from the
+  GenServer's own process* (and `terminate/2` calls them again when a
+  stream closes). Private Mimic stubs are only visible to the process
+  that set them up, so the patches must be installed globally via
   `setup :set_mimic_global` — and global Mimic requires `async: false`.
+  Mocking the small adapter instead of the giant generated modules only
+  changes what gets patched, not who sees it.
 
   The one assertion in this suite that does not need the global patches —
   the pure `terminate/2` callback check — lives in the async
@@ -21,9 +24,9 @@ defmodule ExWebull.TradeEvents.ConnectionStartTest do
 
   import ExUnit.CaptureLog
 
-  alias ExWebull.Proto.Events.EventService.Stub
   alias ExWebull.Proto.Events.SubscribeResponse
   alias ExWebull.TradeEvents.{Connection, Event}
+  alias ExWebull.Transport
 
   setup :set_mimic_global
 
@@ -41,9 +44,9 @@ defmodule ExWebull.TradeEvents.ConnectionStartTest do
   end
 
   defp mock_stream(frames) do
-    stub(GRPC.Stub, :connect, fn _target, _opts -> {:ok, @channel} end)
-    stub(GRPC.Stub, :disconnect, fn @channel -> {:ok, @channel} end)
-    stub(Stub, :subscribe, fn @channel, _req, _opts -> {:ok, frames} end)
+    stub(Transport, :grpc_connect, fn _target, _opts -> {:ok, @channel} end)
+    stub(Transport, :grpc_disconnect, fn @channel -> {:ok, @channel} end)
+    stub(Transport, :events_subscribe, fn @channel, _req, _opts -> {:ok, frames} end)
   end
 
   # A stream that never yields, so the consumer stays alive and the
@@ -76,14 +79,14 @@ defmodule ExWebull.TradeEvents.ConnectionStartTest do
   test "start_link/1 passes the subscribed accounts and subscribe type through" do
     test = self()
 
-    stub(GRPC.Stub, :connect, fn target, _opts ->
+    stub(Transport, :grpc_connect, fn target, _opts ->
       send(test, {:target, target})
       {:ok, @channel}
     end)
 
-    stub(GRPC.Stub, :disconnect, fn @channel -> {:ok, @channel} end)
+    stub(Transport, :grpc_disconnect, fn @channel -> {:ok, @channel} end)
 
-    stub(Stub, :subscribe, fn @channel, req, opts ->
+    stub(Transport, :events_subscribe, fn @channel, req, opts ->
       send(test, {:request, req, opts})
       {:ok, []}
     end)
@@ -105,29 +108,29 @@ defmodule ExWebull.TradeEvents.ConnectionStartTest do
   test "start_link/1 honours host and port overrides" do
     test = self()
 
-    stub(GRPC.Stub, :connect, fn target, _opts ->
+    stub(Transport, :grpc_connect, fn target, _opts ->
       send(test, {:target, target})
       {:ok, @channel}
     end)
 
-    stub(GRPC.Stub, :disconnect, fn @channel -> {:ok, @channel} end)
-    stub(Stub, :subscribe, fn @channel, _req, _opts -> {:ok, []} end)
+    stub(Transport, :grpc_disconnect, fn @channel -> {:ok, @channel} end)
+    stub(Transport, :events_subscribe, fn @channel, _req, _opts -> {:ok, []} end)
 
     {:ok, _conn} = start(host: "events.example.test", port: 9443)
     assert_receive {:target, "events.example.test:9443"}
   end
 
   test "start_link/1 stops when the channel cannot be opened" do
-    stub(GRPC.Stub, :connect, fn _target, _opts -> {:error, :econnrefused} end)
+    stub(Transport, :grpc_connect, fn _target, _opts -> {:error, :econnrefused} end)
     Process.flag(:trap_exit, true)
 
     assert {:error, {:trade_events_connect_failed, :econnrefused}} = start()
   end
 
   test "start_link/1 stops when the subscribe RPC is rejected" do
-    stub(GRPC.Stub, :connect, fn _target, _opts -> {:ok, @channel} end)
-    stub(GRPC.Stub, :disconnect, fn @channel -> {:ok, @channel} end)
-    stub(Stub, :subscribe, fn @channel, _req, _opts -> {:error, :unauthenticated} end)
+    stub(Transport, :grpc_connect, fn _target, _opts -> {:ok, @channel} end)
+    stub(Transport, :grpc_disconnect, fn @channel -> {:ok, @channel} end)
+    stub(Transport, :events_subscribe, fn @channel, _req, _opts -> {:error, :unauthenticated} end)
     Process.flag(:trap_exit, true)
 
     assert {:error, {:trade_events_connect_failed, :unauthenticated}} = start()
@@ -147,10 +150,10 @@ defmodule ExWebull.TradeEvents.ConnectionStartTest do
   end
 
   test "a raising stream is reported as a closure rather than crashing" do
-    stub(GRPC.Stub, :connect, fn _target, _opts -> {:ok, @channel} end)
-    stub(GRPC.Stub, :disconnect, fn @channel -> {:ok, @channel} end)
+    stub(Transport, :grpc_connect, fn _target, _opts -> {:ok, @channel} end)
+    stub(Transport, :grpc_disconnect, fn @channel -> {:ok, @channel} end)
 
-    stub(Stub, :subscribe, fn @channel, _req, _opts ->
+    stub(Transport, :events_subscribe, fn @channel, _req, _opts ->
       {:ok, Stream.map([1], fn _ -> throw(:boom) end)}
     end)
 
