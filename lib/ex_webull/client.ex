@@ -41,6 +41,9 @@ defmodule ExWebull.Client do
     - `:plug` — inject a `Req.Test` stub.
     - `:receive_timeout` — override receive timeout in ms (default from
       `timeout/0`, i.e. app config).
+    - `:max_retries` — override the transient retry count (default `3`).
+    - `:retry_delay` — override the backoff function applied between
+      retries, `attempt -> delay_ms` (default `500 * 2^attempt` ms).
   """
   @spec new(String.t() | nil, String.t() | nil, keyword()) :: client()
   def new(app_key, app_secret, opts \\ []) do
@@ -61,6 +64,8 @@ defmodule ExWebull.Client do
       ]
       |> maybe_put(:plug, Keyword.get(opts, :plug))
       |> maybe_put(:receive_timeout, Keyword.get(opts, :receive_timeout, timeout()))
+      |> maybe_put(:max_retries, Keyword.get(opts, :max_retries))
+      |> maybe_put(:retry_delay, Keyword.get(opts, :retry_delay))
 
     Req.new(req_opts) |> ExWebull.Auth.attach(app_key, app_secret)
   end

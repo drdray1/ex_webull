@@ -26,6 +26,45 @@ defmodule ExWebull.ClientTest do
       assert header(Client.new("ak", "sk"), "x-access-token") == []
       assert header(Client.new("ak", "sk", access_token: "TKN"), "x-access-token") == ["TKN"]
     end
+
+    test "defaults to 3 transient retries with exponential backoff" do
+      req = Client.new("ak", "sk")
+      assert req.options.retry == :transient
+      assert req.options.max_retries == 3
+
+      delay = req.options.retry_delay
+      assert delay.(0) == 500
+      assert delay.(1) == 1000
+      assert delay.(2) == 2000
+    end
+
+    test "honors :max_retries and :retry_delay overrides" do
+      req = Client.new("ak", "sk", max_retries: 1, retry_delay: fn _ -> 0 end)
+      assert req.options.max_retries == 1
+      assert req.options.retry_delay.(0) == 0
+      assert req.options.retry_delay.(7) == 0
+    end
+
+    test "a :max_retries override caps how often a 500 is retried" do
+      stub = :"client_retry_stub_#{System.unique_integer([:positive])}"
+      attempts = :counters.new(1, [])
+
+      Req.Test.stub(stub, fn conn ->
+        :counters.add(attempts, 1, 1)
+        Plug.Conn.send_resp(conn, 500, "boom")
+      end)
+
+      client =
+        Client.new("ak", "sk",
+          plug: {Req.Test, stub},
+          max_retries: 1,
+          retry_delay: fn _ -> 0 end
+        )
+
+      assert {:error, {:api_error, 500, _}} = ExWebull.Request.get(client, "/boom")
+      # One initial attempt plus a single retry.
+      assert :counters.get(attempts, 1) == 2
+    end
   end
 
   describe "new_market_data/3" do
