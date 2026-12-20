@@ -121,6 +121,37 @@ defmodule ExWebull.ClientTest do
         Application.put_env(:ex_webull, :config, previous)
       end
     end
+
+    # Single test on purpose: same shared-env-key race as the timeout test.
+    test "signature_algorithm/0 defaults to HMAC-SHA256 and is configurable" do
+      previous = Application.get_env(:ex_webull, :config, [])
+
+      assert Client.signature_algorithm() == "HMAC-SHA256"
+
+      assert Client.new("ak", "sk").options[:webull_signature_algorithm] == "HMAC-SHA256"
+
+      # A per-client :signature_algorithm option wins, aliases included.
+      legacy = Client.new("ak", "sk", signature_algorithm: "HMAC-SHA1")
+      assert legacy.options[:webull_signature_algorithm] == "HMAC-SHA1"
+
+      Application.put_env(
+        :ex_webull,
+        :config,
+        Keyword.put(previous, :signature_algorithm, "HMAC-SHA1")
+      )
+
+      try do
+        assert Client.signature_algorithm() == "HMAC-SHA1"
+
+        assert Client.new("ak", "sk").options[:webull_signature_algorithm] == "HMAC-SHA1"
+
+        # The per-client option still overrides the app config.
+        sha256 = Client.new("ak", "sk", signature_algorithm: :sha256)
+        assert sha256.options[:webull_signature_algorithm] == "HMAC-SHA256"
+      after
+        Application.put_env(:ex_webull, :config, previous)
+      end
+    end
   end
 
   describe "handle_response/1" do
