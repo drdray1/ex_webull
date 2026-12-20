@@ -31,9 +31,12 @@ defmodule ExWebull.Request do
 
   @doc """
   Normalises a symbol argument into the comma-separated form the API
-  expects. Accepts a single symbol or a list.
+  expects. Accepts a single symbol or a list; an empty list normalises
+  to `nil` so `compact/1` drops the whole parameter instead of sending
+  an empty value.
   """
-  @spec symbols(String.t() | [String.t()]) :: String.t()
+  @spec symbols(String.t() | [String.t()]) :: String.t() | nil
+  def symbols([]), do: nil
   def symbols(symbols) when is_list(symbols), do: Enum.join(symbols, ",")
   def symbols(symbol) when is_binary(symbol), do: symbol
 
