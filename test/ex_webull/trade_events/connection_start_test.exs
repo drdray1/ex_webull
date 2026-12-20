@@ -1,11 +1,20 @@
 defmodule ExWebull.TradeEvents.ConnectionStartTest do
   @moduledoc """
-  Exercises `start_link/1`, the stream consumer, and `terminate/2`
-  against a mocked gRPC channel, so no connection is opened.
+  Exercises `start_link/1` and the stream consumer against a mocked gRPC
+  channel, so no connection is opened.
 
-  Mimic runs in global mode because the GenServer and its spawned
-  consumer both call into the mocked modules; that requires
-  `async: false`.
+  Why this module cannot be `async: true`: every test here starts the
+  `ExWebull.TradeEvents.Connection` GenServer, and `init/1` opens the
+  stream by calling the patched `GRPC.Stub` and
+  `ExWebull.Proto.Events.EventService.Stub` modules *from the GenServer's
+  own process* (and `terminate/2` calls them again when a stream
+  closes). Private Mimic stubs are only visible to the process that set
+  them up, so the patches must be installed globally via
+  `setup :set_mimic_global` — and global Mimic requires `async: false`.
+
+  The one assertion in this suite that does not need the global patches —
+  the pure `terminate/2` callback check — lives in the async
+  `ExWebull.TradeEvents.ConnectionTest` instead.
   """
   use ExUnit.Case, async: false
   use Mimic
@@ -165,20 +174,5 @@ defmodule ExWebull.TradeEvents.ConnectionStartTest do
 
     Process.unlink(conn)
     Connection.stop(name)
-  end
-
-  test "terminate/2 disconnects an open channel" do
-    test = self()
-
-    stub(GRPC.Stub, :disconnect, fn @channel ->
-      send(test, :disconnected)
-      {:ok, @channel}
-    end)
-
-    assert :ok = Connection.terminate(:normal, %{channel: @channel})
-    assert_received :disconnected
-
-    assert :ok = Connection.terminate(:normal, %{channel: nil})
-    refute_received :disconnected
   end
 end

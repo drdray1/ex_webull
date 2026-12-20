@@ -3,8 +3,19 @@ defmodule ExWebull.Mqtt.ConnectionStartTest do
   Exercises `start_link/1` and the client API against a mocked
   `Tortoise311.Connection`, so no socket is opened.
 
-  Mimic runs in global mode here because the GenServer calls Tortoise
-  from its own process; that requires `async: false`.
+  Why this module cannot be `async: true`: every test here starts the
+  `ExWebull.Mqtt.Connection` GenServer, and `init/1` calls the patched
+  `Tortoise311.Connection.start_link/1` — as do the subscribe and
+  unsubscribe `handle_call/3` clauses — *from the GenServer's own
+  process*. Private Mimic stubs are only visible to the process that set
+  them up, so the patches must be installed globally via
+  `setup :set_mimic_global`, and global Mimic requires `async: false`.
+  Even the tests whose interesting assertions are pure callbacks
+  (add/remove subscriber, session_id) need the patched startup to get a
+  running connection, so they stay here too.
+
+  Callback-level assertions that do not need the global patches live in
+  the async `ExWebull.Mqtt.ConnectionTest` instead.
   """
   use ExUnit.Case, async: false
   use Mimic
