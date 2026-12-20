@@ -16,7 +16,7 @@ defmodule ExWebull.MarketData.OptionTest do
 
   test "snapshot/3 joins symbols and defaults category", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/market-data/option/snapshot"
+      assert conn.request_path == "/market-data/options/snapshots/list"
       q = query(conn)
       assert q["symbols"] == "#{@call},#{@put}"
       assert q["category"] == "US_OPTION"
@@ -31,7 +31,7 @@ defmodule ExWebull.MarketData.OptionTest do
     client: client
   } do
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/market-data/option/tick"
+      assert conn.request_path == "/market-data/options/ticks/list"
       q = query(conn)
       assert q["symbol"] == @call
       assert q["count"] == "300"
@@ -47,7 +47,7 @@ defmodule ExWebull.MarketData.OptionTest do
     client: client
   } do
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/market-data/option/bars"
+      assert conn.request_path == "/market-data/options/bars/list"
       q = query(conn)
       assert q["symbols"] == "#{@call},#{@put}"
       assert q["timespan"] == "M5"
@@ -83,9 +83,9 @@ defmodule ExWebull.MarketData.OptionTest do
     client: client
   } do
     calls = [
-      {"/openapi/market-data/option/snapshot", fn -> Option.snapshot(client, @call) end},
-      {"/openapi/market-data/option/tick", fn -> Option.tick(client, @call, 30) end},
-      {"/openapi/market-data/option/bars", fn -> Option.bars(client, @call, "D") end}
+      {"/market-data/options/snapshots/list", fn -> Option.snapshot(client, @call) end},
+      {"/market-data/options/ticks/list", fn -> Option.tick(client, @call, 30) end},
+      {"/market-data/options/bars/list", fn -> Option.bars(client, @call, "D") end}
     ]
 
     for {path, call} <- calls do

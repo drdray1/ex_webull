@@ -1,6 +1,6 @@
 defmodule ExWebull.MarketData.Watchlist do
   @moduledoc """
-  Watchlists — `/openapi/market-data/watchlist/*`.
+  Watchlists — `/market-data/watchlists/*`.
 
   Up to 20 watchlists and 1000 instruments in total, shared with the
   retail Webull app. Event contracts, futures, and options are not
@@ -15,12 +15,12 @@ defmodule ExWebull.MarketData.Watchlist do
   @type client :: Req.Request.t()
   @type response :: {:ok, term()} | {:error, term()}
 
-  @doc "Lists all watchlists (`GET /openapi/market-data/watchlist/list`)."
+  @doc "Lists all watchlists (`GET /market-data/watchlists/list`)."
   @spec list(client()) :: response()
-  def list(client), do: Request.get(client, "/openapi/market-data/watchlist/list")
+  def list(client), do: Request.get(client, "/market-data/watchlists/list")
 
   @doc """
-  Creates a watchlist (`POST /openapi/market-data/watchlist/create`).
+  Creates a watchlist (`POST /market-data/watchlists/create`).
 
   ## Options
 
@@ -28,7 +28,7 @@ defmodule ExWebull.MarketData.Watchlist do
   """
   @spec create(client(), String.t(), keyword()) :: response()
   def create(client, name, opts \\ []) do
-    Request.post(client, "/openapi/market-data/watchlist/create", %{
+    Request.post(client, "/market-data/watchlists/create", %{
       name: name,
       sort: opts[:sort]
     })
@@ -36,7 +36,7 @@ defmodule ExWebull.MarketData.Watchlist do
 
   @doc """
   Renames or reorders a watchlist
-  (`POST /openapi/market-data/watchlist/update`).
+  (`POST /market-data/watchlists/update`).
 
   Only the fields you pass are changed.
 
@@ -47,7 +47,7 @@ defmodule ExWebull.MarketData.Watchlist do
   """
   @spec update(client(), String.t(), keyword()) :: response()
   def update(client, watchlist_id, opts \\ []) do
-    Request.post(client, "/openapi/market-data/watchlist/update", %{
+    Request.post(client, "/market-data/watchlists/update", %{
       watchlist_id: watchlist_id,
       name: opts[:name],
       sort: opts[:sort]
@@ -56,33 +56,31 @@ defmodule ExWebull.MarketData.Watchlist do
 
   @doc """
   Deletes a watchlist and its contents
-  (`POST /openapi/market-data/watchlist/delete`). Irreversible.
+  (`POST /market-data/watchlists/delete`). Irreversible.
   """
   @spec delete(client(), String.t()) :: response()
   def delete(client, watchlist_id) do
-    Request.post(client, "/openapi/market-data/watchlist/delete", %{
+    Request.post(client, "/market-data/watchlists/delete", %{
       watchlist_id: watchlist_id
     })
   end
 
   @doc """
   Lists a watchlist's instruments
-  (`GET /openapi/market-data/watchlist/instruments/list`).
+  (`GET /market-data/watchlists/instruments/list`).
   """
   @spec instruments(client(), String.t()) :: response()
   def instruments(client, watchlist_id) do
-    Request.get(client, "/openapi/market-data/watchlist/instruments/list",
-      watchlist_id: watchlist_id
-    )
+    Request.get(client, "/market-data/watchlists/instruments/list", watchlist_id: watchlist_id)
   end
 
   @doc """
   Adds instruments
-  (`POST /openapi/market-data/watchlist/instruments/add`).
+  (`POST /market-data/watchlists/instruments/add`).
   """
   @spec add_instruments(client(), String.t(), map() | [map()]) :: response()
   def add_instruments(client, watchlist_id, instruments) do
-    Request.post(client, "/openapi/market-data/watchlist/instruments/add", %{
+    Request.post(client, "/market-data/watchlists/instruments/add", %{
       watchlist_id: watchlist_id,
       instruments: List.wrap(instruments)
     })
@@ -90,11 +88,11 @@ defmodule ExWebull.MarketData.Watchlist do
 
   @doc """
   Removes instruments
-  (`POST /openapi/market-data/watchlist/instruments/remove`).
+  (`POST /market-data/watchlists/instruments/remove`).
   """
   @spec remove_instruments(client(), String.t(), map() | [map()]) :: response()
   def remove_instruments(client, watchlist_id, instruments) do
-    Request.post(client, "/openapi/market-data/watchlist/instruments/remove", %{
+    Request.post(client, "/market-data/watchlists/instruments/remove", %{
       watchlist_id: watchlist_id,
       instruments: List.wrap(instruments)
     })
@@ -102,11 +100,11 @@ defmodule ExWebull.MarketData.Watchlist do
 
   @doc """
   Reorders instruments
-  (`POST /openapi/market-data/watchlist/instruments/update`).
+  (`POST /market-data/watchlists/instruments/update`).
   """
   @spec update_instruments(client(), String.t(), map() | [map()]) :: response()
   def update_instruments(client, watchlist_id, instruments) do
-    Request.post(client, "/openapi/market-data/watchlist/instruments/update", %{
+    Request.post(client, "/market-data/watchlists/instruments/update", %{
       watchlist_id: watchlist_id,
       instruments: List.wrap(instruments)
     })

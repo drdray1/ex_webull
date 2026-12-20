@@ -25,17 +25,17 @@ defmodule ExWebull.Token do
   @type response :: {:ok, term()} | {:error, term()}
 
   @doc """
-  Creates an access token (`POST /openapi/auth/token/create`).
+  Creates an access token (`POST /auth/tokens/create`).
 
   Returns a token with status `PENDING` and sends an SMS code to the
   phone number bound to the account. Tokens created in the test
   environment are valid immediately.
   """
   @spec create(client()) :: response()
-  def create(client), do: Request.post(client, "/openapi/auth/token/create")
+  def create(client), do: Request.post(client, "/auth/tokens/create")
 
-  @doc "Checks an access token's status (`POST /openapi/auth/token/check`)."
+  @doc "Checks an access token's status (`POST /auth/tokens/check`)."
   @spec check(client(), String.t()) :: response()
   def check(client, token),
-    do: Request.post(client, "/openapi/auth/token/check", %{token: token})
+    do: Request.post(client, "/auth/tokens/check", %{token: token})
 end

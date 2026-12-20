@@ -17,9 +17,9 @@ defmodule ExWebull.ClientTest do
       assert req.options.base_url == "https://example.test"
     end
 
-    test "sends x-version v2 by default and honours an override" do
-      assert header(Client.new("ak", "sk"), "x-version") == ["v2"]
-      assert header(Client.new("ak", "sk", api_version: "v1"), "x-version") == ["v1"]
+    test "sends x-version v3 by default and honours an override" do
+      assert header(Client.new("ak", "sk"), "x-version") == ["v3"]
+      assert header(Client.new("ak", "sk", api_version: "v2"), "x-version") == ["v2"]
     end
 
     test "sets x-access-token only when one is given" do

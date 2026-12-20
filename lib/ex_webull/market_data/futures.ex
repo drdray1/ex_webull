@@ -1,6 +1,6 @@
 defmodule ExWebull.MarketData.Futures do
   @moduledoc """
-  Futures market data — `/openapi/market-data/futures/*`.
+  Futures market data — `/market-data/futures/*`.
 
   Symbols are contract symbols, e.g. `"SILZ5"`, `"6BM6"`. Look them up
   with `ExWebull.Instruments.futures/2`.
@@ -12,27 +12,27 @@ defmodule ExWebull.MarketData.Futures do
   @type response :: {:ok, term()} | {:error, term()}
 
   @doc """
-  Real-time snapshots (`GET /openapi/market-data/futures/snapshot`).
+  Real-time snapshots (`GET /market-data/futures/snapshots/list`).
 
   `symbols` is a symbol or list of up to 20.
   """
   @spec snapshot(client(), String.t() | [String.t()], keyword()) :: response()
   def snapshot(client, symbols, opts \\ []) do
-    Request.get(client, "/openapi/market-data/futures/snapshot",
+    Request.get(client, "/market-data/futures/snapshots/list",
       symbols: Request.symbols(symbols),
       category: opts[:category] || "US_FUTURES"
     )
   end
 
   @doc """
-  Level-2 order book (`GET /openapi/market-data/futures/depth`).
+  Level-2 order book (`GET /market-data/futures/depths/list`).
 
   `depth` is the number of levels per side, 1–10. Level-1 data comes
   from `snapshot/3`.
   """
   @spec depth(client(), String.t(), pos_integer(), keyword()) :: response()
   def depth(client, symbol, depth, opts \\ []) do
-    Request.get(client, "/openapi/market-data/futures/depth",
+    Request.get(client, "/market-data/futures/depths/list",
       symbol: symbol,
       category: opts[:category] || "US_FUTURES",
       depth: depth
@@ -40,13 +40,13 @@ defmodule ExWebull.MarketData.Futures do
   end
 
   @doc """
-  Tick-by-tick trades (`GET /openapi/market-data/futures/tick`).
+  Tick-by-tick trades (`GET /market-data/futures/ticks/list`).
 
   Sorted newest first. `count` is capped at 1200.
   """
   @spec tick(client(), String.t(), pos_integer(), keyword()) :: response()
   def tick(client, symbol, count, opts \\ []) do
-    Request.get(client, "/openapi/market-data/futures/tick",
+    Request.get(client, "/market-data/futures/ticks/list",
       symbol: symbol,
       category: opts[:category] || "US_FUTURES",
       count: count
@@ -54,14 +54,14 @@ defmodule ExWebull.MarketData.Futures do
   end
 
   @doc """
-  Historical bars (`GET /openapi/market-data/futures/bars`).
+  Historical bars (`GET /market-data/futures/bars/list`).
 
   `symbols` is a symbol or list of up to 20. `count` is capped at 1200.
   """
   @spec bars(client(), String.t() | [String.t()], String.t(), pos_integer(), keyword()) ::
           response()
   def bars(client, symbols, timespan, count, opts \\ []) do
-    Request.get(client, "/openapi/market-data/futures/bars",
+    Request.get(client, "/market-data/futures/bars/list",
       symbols: Request.symbols(symbols),
       category: opts[:category] || "US_FUTURES",
       timespan: timespan,
@@ -70,7 +70,7 @@ defmodule ExWebull.MarketData.Futures do
   end
 
   @doc """
-  Order-flow footprint (`GET /openapi/market-data/futures/footprint`).
+  Order-flow footprint (`GET /market-data/futures/footprints/list`).
 
   `timespan` is one of `"S5"`, `"S15"`, `"M1"`, `"M5"`, `"M30"`.
 
@@ -82,7 +82,7 @@ defmodule ExWebull.MarketData.Futures do
   """
   @spec footprint(client(), String.t() | [String.t()], String.t(), keyword()) :: response()
   def footprint(client, symbols, timespan, opts \\ []) do
-    Request.get(client, "/openapi/market-data/futures/footprint",
+    Request.get(client, "/market-data/futures/footprints/list",
       symbols: Request.symbols(symbols),
       category: opts[:category] || "US_FUTURES",
       timespan: timespan,

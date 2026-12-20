@@ -11,7 +11,7 @@ defmodule ExWebull.AssetsTest do
   test "positions/2 returns option legs", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
       assert conn.method == "GET"
-      assert conn.request_path == "/openapi/assets/positions"
+      assert conn.request_path == "/trading/assets/positions/list"
       assert conn.query_string == "account_id=ACC-1"
       Req.Test.json(conn, [option_position()])
     end)
@@ -24,7 +24,7 @@ defmodule ExWebull.AssetsTest do
   test "positions/2 returns equity positions with cost basis", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
       assert conn.method == "GET"
-      assert conn.request_path == "/openapi/assets/positions"
+      assert conn.request_path == "/trading/assets/positions/list"
       Req.Test.json(conn, [equity_position()])
     end)
 
@@ -36,7 +36,7 @@ defmodule ExWebull.AssetsTest do
 
   test "balance/2 hits the assets balance path", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/assets/balance"
+      assert conn.request_path == "/trading/assets/balances/get"
       assert conn.query_string == "account_id=ACC-1"
       Req.Test.json(conn, balance_response())
     end)

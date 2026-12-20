@@ -11,8 +11,8 @@ defmodule ExWebull.AccountTest do
   test "list/1 returns account list", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
       assert conn.method == "GET"
-      assert conn.request_path == "/openapi/account/list"
-      assert Plug.Conn.get_req_header(conn, "x-version") == ["v2"]
+      assert conn.request_path == "/trading/accounts/list"
+      assert Plug.Conn.get_req_header(conn, "x-version") == ["v3"]
       Req.Test.json(conn, account_list_response())
     end)
 

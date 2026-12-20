@@ -32,7 +32,7 @@ defmodule ExWebull.OAuthTest do
 
   test "create_token/4 posts an authorization_code grant", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/oauth2/token"
+      assert conn.request_path == "/oauth2/tokens/create"
       {:ok, body, conn} = Plug.Conn.read_body(conn)
       payload = Jason.decode!(body)
       assert payload["grant_type"] == "authorization_code"

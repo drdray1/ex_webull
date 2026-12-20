@@ -17,7 +17,7 @@ defmodule ExWebull.MarketData.StockTest do
 
   test "snapshot/3 joins symbols and defaults category", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/market-data/stock/snapshot"
+      assert conn.request_path == "/market-data/stocks/snapshots/list"
       q = query(conn)
       assert q["symbols"] == "AAPL,TSLA"
       assert q["category"] == "US_STOCK"
@@ -41,7 +41,7 @@ defmodule ExWebull.MarketData.StockTest do
 
   test "quotes/3 sends symbol and depth", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/market-data/stock/quotes"
+      assert conn.request_path == "/market-data/stocks/depths/list"
       q = query(conn)
       assert q["symbol"] == "AAPL"
       assert q["depth"] == "L2"
@@ -51,9 +51,9 @@ defmodule ExWebull.MarketData.StockTest do
     Stock.quotes(client, "AAPL", depth: "L2")
   end
 
-  test "tick/3 joins trading sessions", %{stub: stub, client: client} do
+  test "tick/3 sends count and trading sessions", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/market-data/stock/tick"
+      assert conn.request_path == "/market-data/stocks/ticks/list"
       q = query(conn)
       assert q["count"] == "100"
       assert q["trading_sessions"] == "PRE,RTH"
@@ -63,14 +63,33 @@ defmodule ExWebull.MarketData.StockTest do
     Stock.tick(client, "AAPL", count: 100, trading_sessions: ["PRE", "RTH"])
   end
 
-  test "bars/4 forwards timespan and time bounds", %{stub: stub, client: client} do
+  test "tick/3 defaults count and trading sessions so the v3 call is valid", %{
+    stub: stub,
+    client: client
+  } do
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/market-data/stock/bars"
+      assert conn.request_path == "/market-data/stocks/ticks/list"
       q = query(conn)
-      assert q["symbol"] == "AAPL"
-      assert q["timespan"] == "D"
+      assert q["category"] == "US_STOCK"
       assert q["count"] == "30"
-      assert q["start_time"] == "1767225600000"
+      assert q["trading_sessions"] == "PRE,RTH,ATH,OVN"
+      Req.Test.json(conn, %{})
+    end)
+
+    Stock.tick(client, "AAPL")
+  end
+
+  test "bars/4 posts a JSON body with timespan and time bounds", %{stub: stub, client: client} do
+    Req.Test.expect(stub, fn conn ->
+      assert conn.method == "POST"
+      assert conn.request_path == "/market-data/stocks/bars/list"
+      {:ok, body, conn} = Plug.Conn.read_body(conn)
+      payload = Jason.decode!(body)
+      assert payload["symbols"] == ["AAPL"]
+      assert payload["category"] == "US_STOCK"
+      assert payload["timespan"] == "D"
+      assert payload["count"] == 30
+      assert payload["start_time"] == 1_767_225_600_000
       Req.Test.json(conn, %{"result" => []})
     end)
 
@@ -80,7 +99,7 @@ defmodule ExWebull.MarketData.StockTest do
   test "batch_bars/4 posts a symbol array", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
       assert conn.method == "POST"
-      assert conn.request_path == "/openapi/market-data/stock/batch-bars"
+      assert conn.request_path == "/market-data/stocks/bars/list"
       {:ok, body, conn} = Plug.Conn.read_body(conn)
       payload = Jason.decode!(body)
       assert payload["symbols"] == ["AAPL", "TSLA"]
@@ -95,7 +114,7 @@ defmodule ExWebull.MarketData.StockTest do
 
   test "footprint/4 sends granularity and sessions", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/market-data/stock/footprint"
+      assert conn.request_path == "/market-data/stocks/footprints/list"
       q = query(conn)
       assert q["timespan"] == "M5"
       assert q["trading_sessions"] == "RTH"
@@ -107,7 +126,7 @@ defmodule ExWebull.MarketData.StockTest do
 
   test "noii_snapshot/4 and noii_bars/4 send the imbalance type", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/market-data/stock/noii/snapshot"
+      assert conn.request_path == "/market-data/stocks/noii-snapshots/list"
       assert query(conn)["imbalance_action_type"] == "PRE_OPEN"
       Req.Test.json(conn, %{})
     end)
@@ -115,7 +134,7 @@ defmodule ExWebull.MarketData.StockTest do
     Stock.noii_snapshot(client, "AAPL", "PRE_OPEN")
 
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/market-data/stock/noii/bars"
+      assert conn.request_path == "/market-data/stocks/noii-bars/list"
       assert query(conn)["imbalance_action_type"] == "PRE_CLOSE"
       Req.Test.json(conn, %{})
     end)
@@ -125,17 +144,26 @@ defmodule ExWebull.MarketData.StockTest do
 
   test "every function applies its defaults when opts are omitted", %{stub: stub, client: client} do
     calls = [
-      {"/openapi/market-data/stock/snapshot", fn -> Stock.snapshot(client, "AAPL") end},
-      {"/openapi/market-data/stock/quotes", fn -> Stock.quotes(client, "AAPL") end},
-      {"/openapi/market-data/stock/tick", fn -> Stock.tick(client, "AAPL") end},
-      {"/openapi/market-data/stock/bars", fn -> Stock.bars(client, "AAPL", "D") end},
-      {"/openapi/market-data/stock/footprint", fn -> Stock.footprint(client, "AAPL", "M1") end}
+      {"/market-data/stocks/snapshots/list", fn -> Stock.snapshot(client, "AAPL") end},
+      {"/market-data/stocks/depths/list", fn -> Stock.quotes(client, "AAPL") end},
+      {"/market-data/stocks/ticks/list", fn -> Stock.tick(client, "AAPL") end},
+      {"/market-data/stocks/bars/list", fn -> Stock.bars(client, "AAPL", "D") end},
+      {"/market-data/stocks/footprints/list", fn -> Stock.footprint(client, "AAPL", "M1") end}
     ]
 
     for {path, call} <- calls do
       Req.Test.expect(stub, fn conn ->
         assert conn.request_path == path
-        assert URI.decode_query(conn.query_string)["category"] == "US_STOCK"
+
+        params =
+          if conn.method == "POST" do
+            {:ok, body, _conn} = Plug.Conn.read_body(conn)
+            Jason.decode!(body)
+          else
+            URI.decode_query(conn.query_string)
+          end
+
+        assert params["category"] == "US_STOCK"
         Req.Test.json(conn, %{})
       end)
 
@@ -169,10 +197,11 @@ defmodule ExWebull.MarketData.StockTest do
       eight_years_ago = System.system_time(:millisecond) - 8 * 365 * @day
 
       Req.Test.expect(stub, fn conn ->
-        assert conn.request_path == "/openapi/market-data/stock/bars"
-        q = query(conn)
-        assert q["timespan"] == "D"
-        assert_clamped_to_floor(String.to_integer(q["start_time"]), "D")
+        assert conn.request_path == "/market-data/stocks/bars/list"
+        {:ok, body, conn} = Plug.Conn.read_body(conn)
+        payload = Jason.decode!(body)
+        assert payload["timespan"] == "D"
+        assert_clamped_to_floor(payload["start_time"], "D")
         Req.Test.json(conn, %{"result" => []})
       end)
 
@@ -183,9 +212,10 @@ defmodule ExWebull.MarketData.StockTest do
       eight_years_ago = System.system_time(:millisecond) - 8 * 365 * @day
 
       Req.Test.expect(stub, fn conn ->
-        q = query(conn)
-        assert_in_delta String.to_integer(q["start_time"]), Stock.window_start("D"), 5_000
-        assert_in_delta String.to_integer(q["end_time"]), Stock.window_start("D"), 5_000
+        {:ok, body, conn} = Plug.Conn.read_body(conn)
+        payload = Jason.decode!(body)
+        assert_in_delta payload["start_time"], Stock.window_start("D"), 5_000
+        assert_in_delta payload["end_time"], Stock.window_start("D"), 5_000
         Req.Test.json(conn, %{"result" => []})
       end)
 
@@ -202,10 +232,11 @@ defmodule ExWebull.MarketData.StockTest do
       end_time = now - 50 * @day
 
       Req.Test.expect(stub, fn conn ->
-        q = query(conn)
-        assert q["timespan"] == "M15"
-        assert q["start_time"] == Integer.to_string(start_time)
-        assert q["end_time"] == Integer.to_string(end_time)
+        {:ok, body, conn} = Plug.Conn.read_body(conn)
+        payload = Jason.decode!(body)
+        assert payload["timespan"] == "M15"
+        assert payload["start_time"] == start_time
+        assert payload["end_time"] == end_time
         Req.Test.json(conn, %{"result" => []})
       end)
 
@@ -220,9 +251,10 @@ defmodule ExWebull.MarketData.StockTest do
       three_hundred_days_ago = System.system_time(:millisecond) - 300 * @day
 
       Req.Test.expect(stub, fn conn ->
-        q = query(conn)
-        assert q["timespan"] == "M5"
-        assert_clamped_to_floor(String.to_integer(q["start_time"]), "M5")
+        {:ok, body, conn} = Plug.Conn.read_body(conn)
+        payload = Jason.decode!(body)
+        assert payload["timespan"] == "M5"
+        assert_clamped_to_floor(payload["start_time"], "M5")
         Req.Test.json(conn, %{"result" => []})
       end)
 
@@ -233,7 +265,8 @@ defmodule ExWebull.MarketData.StockTest do
       ten_years_ago = System.system_time(:millisecond) - 3650 * @day
 
       Req.Test.expect(stub, fn conn ->
-        assert query(conn)["start_time"] == Integer.to_string(ten_years_ago)
+        {:ok, body, conn} = Plug.Conn.read_body(conn)
+        assert Jason.decode!(body)["start_time"] == ten_years_ago
         Req.Test.json(conn, %{"result" => []})
       end)
 
@@ -260,19 +293,21 @@ defmodule ExWebull.MarketData.StockTest do
       now = System.system_time(:millisecond)
 
       Req.Test.expect(stub, fn conn ->
-        q = query(conn)
-        assert conn.request_path == "/openapi/market-data/stock/bars"
-        assert q["timespan"] == "D"
-        assert q["count"] == "3"
-        refute Map.has_key?(q, "end_time")
-        assert_in_delta String.to_integer(q["start_time"]), Stock.window_start("D"), 5_000
+        assert conn.request_path == "/market-data/stocks/bars/list"
+        {:ok, body, conn} = Plug.Conn.read_body(conn)
+        payload = Jason.decode!(body)
+        assert payload["timespan"] == "D"
+        assert payload["count"] == 3
+        refute Map.has_key?(payload, "end_time")
+        assert_in_delta payload["start_time"], Stock.window_start("D"), 5_000
         Req.Test.json(conn, %{"result" => [bar(now), bar(now - @day), bar(now - 2 * @day)]})
       end)
 
       Req.Test.expect(stub, fn conn ->
-        q = query(conn)
+        {:ok, body, conn} = Plug.Conn.read_body(conn)
+        payload = Jason.decode!(body)
         # Cursor: one millisecond before the oldest bar of the previous page.
-        assert q["end_time"] == Integer.to_string(now - 2 * @day - 1)
+        assert payload["end_time"] == now - 2 * @day - 1
         Req.Test.json(conn, %{"result" => [bar(now - 3 * @day)]})
       end)
 
@@ -296,13 +331,14 @@ defmodule ExWebull.MarketData.StockTest do
       now = System.system_time(:millisecond)
 
       Req.Test.expect(stub, fn conn ->
-        assert URI.decode_query(conn.query_string)["end_time"] == nil
+        {:ok, body, conn} = Plug.Conn.read_body(conn)
+        refute Map.has_key?(Jason.decode!(body), "end_time")
         Req.Test.json(conn, %{"result" => [bar(now), bar(now - @day), bar(now - 2 * @day)]})
       end)
 
       Req.Test.expect(stub, fn conn ->
-        q = query(conn)
-        assert q["end_time"] == Integer.to_string(now - 2 * @day - 1)
+        {:ok, body, conn} = Plug.Conn.read_body(conn)
+        assert Jason.decode!(body)["end_time"] == now - 2 * @day - 1
 
         Req.Test.json(conn, %{
           "result" => [

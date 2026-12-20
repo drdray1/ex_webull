@@ -1,6 +1,6 @@
 defmodule ExWebull.News do
   @moduledoc """
-  LLM-generated news summaries — `/openapi/news/summary`.
+  LLM-generated news summaries — `/market-data/news/summaries/get`.
 
   Rate limited to 10 calls per minute per user.
   """
@@ -11,7 +11,7 @@ defmodule ExWebull.News do
   @type response :: {:ok, term()} | {:error, term()}
 
   @doc """
-  Summarises news for a set of symbols (`POST /openapi/news/summary`).
+  Summarises news for a set of symbols (`POST /market-data/news/summaries/get`).
 
   `category_symbols` is a list of `%{category: ..., symbols: [...]}`
   maps.
@@ -24,7 +24,7 @@ defmodule ExWebull.News do
   """
   @spec summary(client(), map() | [map()], keyword()) :: response()
   def summary(client, category_symbols, opts \\ []) do
-    Request.post(client, "/openapi/news/summary", %{
+    Request.post(client, "/market-data/news/summaries/get", %{
       category_symbols: List.wrap(category_symbols),
       lang: opts[:lang]
     })

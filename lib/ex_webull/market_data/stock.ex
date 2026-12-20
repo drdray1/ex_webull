@@ -1,6 +1,6 @@
 defmodule ExWebull.MarketData.Stock do
   @moduledoc """
-  Stock and ETF market data — `/openapi/market-data/stock/*`.
+  Stock and ETF market data — `/market-data/stocks/*`.
 
   Requires a market-data client:
 
@@ -65,7 +65,7 @@ defmodule ExWebull.MarketData.Stock do
   end
 
   @doc """
-  Real-time snapshots (`GET /openapi/market-data/stock/snapshot`).
+  Real-time snapshots (`GET /market-data/stocks/snapshots/list`).
 
   `symbols` is a symbol or list of up to 100.
 
@@ -77,7 +77,7 @@ defmodule ExWebull.MarketData.Stock do
   """
   @spec snapshot(client(), String.t() | [String.t()], keyword()) :: response()
   def snapshot(client, symbols, opts \\ []) do
-    Request.get(client, "/openapi/market-data/stock/snapshot",
+    Request.get(client, "/market-data/stocks/snapshots/list",
       symbols: Request.symbols(symbols),
       category: opts[:category] || "US_STOCK",
       extend_hour_required: opts[:extend_hour_required],
@@ -86,7 +86,7 @@ defmodule ExWebull.MarketData.Stock do
   end
 
   @doc """
-  Bid/ask depth (`GET /openapi/market-data/stock/quotes`).
+  Bid/ask depth (`GET /market-data/stocks/depths/list`).
 
   ## Options
 
@@ -96,7 +96,7 @@ defmodule ExWebull.MarketData.Stock do
   """
   @spec quotes(client(), String.t(), keyword()) :: response()
   def quotes(client, symbol, opts \\ []) do
-    Request.get(client, "/openapi/market-data/stock/quotes",
+    Request.get(client, "/market-data/stocks/depths/list",
       symbol: symbol,
       category: opts[:category] || "US_STOCK",
       depth: opts[:depth],
@@ -105,28 +105,36 @@ defmodule ExWebull.MarketData.Stock do
   end
 
   @doc """
-  Tick-by-tick trades (`GET /openapi/market-data/stock/tick`).
+  Tick-by-tick trades (`GET /market-data/stocks/ticks/list`).
 
-  Sorted newest first.
+  Sorted newest first. The v3 endpoint requires `symbol`, `category`,
+  `count`, and `trading_sessions`; this client sends all four, with
+  `:count` defaulting to 30 and `:trading_sessions` defaulting to every
+  session (`"PRE"`, `"RTH"`, `"ATH"`, `"OVN"`) so the call is always
+  valid.
 
   ## Options
 
     - `:category` — default `"US_STOCK"`.
     - `:count` — default 30, max 1000.
-    - `:trading_sessions` — comma-separated sessions, or a list.
+    - `:trading_sessions` — comma-separated sessions, or a list;
+      defaults to all sessions.
   """
   @spec tick(client(), String.t(), keyword()) :: response()
   def tick(client, symbol, opts \\ []) do
-    Request.get(client, "/openapi/market-data/stock/tick",
+    Request.get(client, "/market-data/stocks/ticks/list",
       symbol: symbol,
       category: opts[:category] || "US_STOCK",
-      count: opts[:count],
-      trading_sessions: opts[:trading_sessions] && Request.symbols(opts[:trading_sessions])
+      count: opts[:count] || 30,
+      trading_sessions: Request.symbols(opts[:trading_sessions] || ["PRE", "RTH", "ATH", "OVN"])
     )
   end
 
   @doc """
-  Historical bars for one symbol (`GET /openapi/market-data/stock/bars`).
+  Historical bars for one symbol (`POST /market-data/stocks/bars/list`).
+
+  Posts a JSON body with the required `symbols`, `category`, and
+  `timespan` fields — the same endpoint `batch_bars/4` uses.
 
   `timespan` is one of `"M1"`, `"M5"`, `"M15"`, `"M30"`, `"M60"`,
   `"M120"`, `"M240"`, `"D"`, `"W"`, `"M"`, `"Y"`. Daily and above are
@@ -145,6 +153,8 @@ defmodule ExWebull.MarketData.Stock do
       (`window_start/1`): 1,825 days back for `"D"`, `"W"`, `"M"`,
       `"Y"`, 180 days back for intraday timespans. Server-side, older
       values earn HTTP 417 `ILLEGAL_PARAMETER`.
+    - `:adjust_type` — price-adjustment mode for the returned bars;
+      omitted when not given.
 
   For a full window rather than the most recent `:count` bars, use
   `bars_history/4`.
@@ -153,8 +163,8 @@ defmodule ExWebull.MarketData.Stock do
   def bars(client, symbol, timespan, opts \\ []) do
     windowed = clamp_window(timespan, opts)
 
-    Request.get(client, "/openapi/market-data/stock/bars",
-      symbol: symbol,
+    Request.post(client, "/market-data/stocks/bars/list", %{
+      symbols: List.wrap(symbol),
       category: windowed[:category] || "US_STOCK",
       timespan: timespan,
       count: windowed[:count],
@@ -162,13 +172,14 @@ defmodule ExWebull.MarketData.Stock do
       trading_sessions:
         windowed[:trading_sessions] && Request.symbols(windowed[:trading_sessions]),
       start_time: windowed[:start_time],
-      end_time: windowed[:end_time]
-    )
+      end_time: windowed[:end_time],
+      adjust_type: windowed[:adjust_type]
+    })
   end
 
   @doc """
-  Historical bars for up to 20 symbols
-  (`POST /openapi/market-data/stock/batch-bars`).
+  Historical bars for up to 20 symbols (`POST
+  /market-data/stocks/bars/list`, the same endpoint `bars/4` posts to).
 
   Same options as `bars/4`, including the lookback-window clamping of
   `:start_time` / `:end_time`.
@@ -177,7 +188,7 @@ defmodule ExWebull.MarketData.Stock do
   def batch_bars(client, symbols, timespan, opts \\ []) do
     windowed = clamp_window(timespan, opts)
 
-    Request.post(client, "/openapi/market-data/stock/batch-bars", %{
+    Request.post(client, "/market-data/stocks/bars/list", %{
       symbols: List.wrap(symbols),
       category: windowed[:category] || "US_STOCK",
       timespan: timespan,
@@ -186,7 +197,8 @@ defmodule ExWebull.MarketData.Stock do
       trading_sessions:
         windowed[:trading_sessions] && Request.symbols(windowed[:trading_sessions]),
       start_time: windowed[:start_time],
-      end_time: windowed[:end_time]
+      end_time: windowed[:end_time],
+      adjust_type: windowed[:adjust_type]
     })
   end
 
@@ -370,7 +382,7 @@ defmodule ExWebull.MarketData.Stock do
   end
 
   @doc """
-  Order-flow footprint (`GET /openapi/market-data/stock/footprint`).
+  Order-flow footprint (`GET /market-data/stocks/footprints/list`).
 
   `timespan` is one of `"S5"`, `"S15"`, `"M1"`, `"M5"`, `"M30"`.
 
@@ -383,7 +395,7 @@ defmodule ExWebull.MarketData.Stock do
   """
   @spec footprint(client(), String.t() | [String.t()], String.t(), keyword()) :: response()
   def footprint(client, symbols, timespan, opts \\ []) do
-    Request.get(client, "/openapi/market-data/stock/footprint",
+    Request.get(client, "/market-data/stocks/footprints/list",
       symbols: Request.symbols(symbols),
       category: opts[:category] || "US_STOCK",
       timespan: timespan,
@@ -394,7 +406,7 @@ defmodule ExWebull.MarketData.Stock do
   end
 
   @doc """
-  NOII snapshot (`GET /openapi/market-data/stock/noii/snapshot`).
+  NOII snapshot (`GET /market-data/stocks/noii-snapshots/list`).
 
   Net Order Imbalance Indicator, published by NASDAQ during the opening
   and closing auctions. `imbalance_action_type` is `"PRE_OPEN"` or
@@ -402,7 +414,7 @@ defmodule ExWebull.MarketData.Stock do
   """
   @spec noii_snapshot(client(), String.t(), String.t(), keyword()) :: response()
   def noii_snapshot(client, symbol, imbalance_action_type, opts \\ []) do
-    Request.get(client, "/openapi/market-data/stock/noii/snapshot",
+    Request.get(client, "/market-data/stocks/noii-snapshots/list",
       symbol: symbol,
       category: opts[:category] || "US_STOCK",
       imbalance_action_type: imbalance_action_type
@@ -410,13 +422,13 @@ defmodule ExWebull.MarketData.Stock do
   end
 
   @doc """
-  NOII bars (`GET /openapi/market-data/stock/noii/bars`).
+  NOII bars (`GET /market-data/stocks/noii-bars/list`).
 
   `imbalance_action_type` is `"PRE_OPEN"` or `"PRE_CLOSE"`.
   """
   @spec noii_bars(client(), String.t(), String.t(), keyword()) :: response()
   def noii_bars(client, symbol, imbalance_action_type, opts \\ []) do
-    Request.get(client, "/openapi/market-data/stock/noii/bars",
+    Request.get(client, "/market-data/stocks/noii-bars/list",
       symbol: symbol,
       category: opts[:category] || "US_STOCK",
       imbalance_action_type: imbalance_action_type

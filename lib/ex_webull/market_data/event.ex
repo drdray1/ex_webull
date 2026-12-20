@@ -1,6 +1,6 @@
 defmodule ExWebull.MarketData.Event do
   @moduledoc """
-  Event contract market data — `/openapi/market-data/event/*`.
+  Event contract market data — `/market-data/event-contracts/*`.
 
   Event contracts are binary markets. Discover symbols with
   `ExWebull.Instruments.event_markets/3`.
@@ -12,20 +12,20 @@ defmodule ExWebull.MarketData.Event do
   @type response :: {:ok, term()} | {:error, term()}
 
   @doc """
-  Real-time snapshots (`GET /openapi/market-data/event/snapshot`).
+  Real-time snapshots (`GET /market-data/event-contracts/snapshots/list`).
 
   `symbols` is a symbol or list of up to 100.
   """
   @spec snapshot(client(), String.t() | [String.t()], keyword()) :: response()
   def snapshot(client, symbols, opts \\ []) do
-    Request.get(client, "/openapi/market-data/event/snapshot",
+    Request.get(client, "/market-data/event-contracts/snapshots/list",
       symbols: Request.symbols(symbols),
       category: opts[:category] || "US_EVENT"
     )
   end
 
   @doc """
-  Order book (`GET /openapi/market-data/event/depth`).
+  Order book (`GET /market-data/event-contracts/depths/list`).
 
   Returns yes-bids and no-bids only — in a binary market a bid for yes
   at price X is equivalent to an ask for no at 1 - X, so asks are
@@ -37,7 +37,7 @@ defmodule ExWebull.MarketData.Event do
   """
   @spec depth(client(), String.t(), keyword()) :: response()
   def depth(client, symbol, opts \\ []) do
-    Request.get(client, "/openapi/market-data/event/depth",
+    Request.get(client, "/market-data/event-contracts/depths/list",
       symbol: symbol,
       category: opts[:category] || "US_EVENT",
       depth: opts[:depth]
@@ -45,7 +45,7 @@ defmodule ExWebull.MarketData.Event do
   end
 
   @doc """
-  Tick-by-tick trades (`GET /openapi/market-data/event/tick`).
+  Tick-by-tick trades (`GET /market-data/event-contracts/ticks/list`).
 
   Sorted newest first.
 
@@ -55,7 +55,7 @@ defmodule ExWebull.MarketData.Event do
   """
   @spec tick(client(), String.t(), keyword()) :: response()
   def tick(client, symbol, opts \\ []) do
-    Request.get(client, "/openapi/market-data/event/tick",
+    Request.get(client, "/market-data/event-contracts/ticks/list",
       symbol: symbol,
       category: opts[:category] || "US_EVENT",
       count: opts[:count]
@@ -63,7 +63,7 @@ defmodule ExWebull.MarketData.Event do
   end
 
   @doc """
-  Historical bars (`GET /openapi/market-data/event/bars`).
+  Historical bars (`GET /market-data/event-contracts/bars/list`).
 
   `symbols` is a symbol or list of up to 100. `timespan` is one of
   `"M1"`, `"M5"`, `"M15"`, `"M30"`, `"M60"`, `"M120"`, `"M240"`, `"D"`.
@@ -75,7 +75,7 @@ defmodule ExWebull.MarketData.Event do
   """
   @spec bars(client(), String.t() | [String.t()], String.t(), keyword()) :: response()
   def bars(client, symbols, timespan, opts \\ []) do
-    Request.get(client, "/openapi/market-data/event/bars",
+    Request.get(client, "/market-data/event-contracts/bars/list",
       symbols: Request.symbols(symbols),
       category: opts[:category] || "US_EVENT",
       timespan: timespan,

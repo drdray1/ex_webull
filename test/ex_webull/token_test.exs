@@ -11,7 +11,7 @@ defmodule ExWebull.TokenTest do
   test "create/1 posts to the create path with an empty body", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
       assert conn.method == "POST"
-      assert conn.request_path == "/openapi/auth/token/create"
+      assert conn.request_path == "/auth/tokens/create"
       {:ok, body, conn} = Plug.Conn.read_body(conn)
       assert Jason.decode!(body) == %{}
       Req.Test.json(conn, %{"token" => "TKN", "status" => "PENDING", "expires" => 1})
@@ -22,7 +22,7 @@ defmodule ExWebull.TokenTest do
 
   test "check/2 posts the token", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/auth/token/check"
+      assert conn.request_path == "/auth/tokens/check"
       {:ok, body, conn} = Plug.Conn.read_body(conn)
       assert Jason.decode!(body) == %{"token" => "TKN"}
       Req.Test.json(conn, %{"token" => "TKN", "status" => "NORMAL"})

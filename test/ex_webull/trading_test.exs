@@ -16,8 +16,8 @@ defmodule ExWebull.TradingTest do
   } do
     Req.Test.expect(stub, fn conn ->
       assert conn.method == "POST"
-      assert conn.request_path == "/openapi/trade/order/place"
-      assert version(conn) == ["v2"]
+      assert conn.request_path == "/trading/orders/place"
+      assert version(conn) == ["v3"]
       {:ok, body, conn} = Plug.Conn.read_body(conn)
       payload = Jason.decode!(body)
       assert payload["account_id"] == "ACC-1"
@@ -67,7 +67,7 @@ defmodule ExWebull.TradingTest do
 
   test "preview_order/4 targets the preview path", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/trade/order/preview"
+      assert conn.request_path == "/trading/orders/preview"
       Req.Test.json(conn, %{})
     end)
 
@@ -76,7 +76,7 @@ defmodule ExWebull.TradingTest do
 
   test "batch_place_orders/3 posts batch_orders", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/trade/order/batch-place"
+      assert conn.request_path == "/trading/orders/batch-place"
       {:ok, body, conn} = Plug.Conn.read_body(conn)
       assert %{"batch_orders" => [_, _]} = Jason.decode!(body)
       Req.Test.json(conn, %{})
@@ -87,7 +87,7 @@ defmodule ExWebull.TradingTest do
 
   test "replace_order/3 posts modify_orders", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/trade/order/replace"
+      assert conn.request_path == "/trading/orders/replace"
       {:ok, body, conn} = Plug.Conn.read_body(conn)
       assert %{"modify_orders" => [%{"client_order_id" => "X"}]} = Jason.decode!(body)
       Req.Test.json(conn, %{})
@@ -98,7 +98,7 @@ defmodule ExWebull.TradingTest do
 
   test "cancel_order/3 posts account and client order ids", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/trade/order/cancel"
+      assert conn.request_path == "/trading/orders/cancel"
       {:ok, body, conn} = Plug.Conn.read_body(conn)
       assert %{"account_id" => "ACC-1", "client_order_id" => "COID-1"} = Jason.decode!(body)
       Req.Test.json(conn, %{"ok" => true})
@@ -113,7 +113,7 @@ defmodule ExWebull.TradingTest do
   } do
     Req.Test.expect(stub, fn conn ->
       assert conn.method == "GET"
-      assert conn.request_path == "/openapi/trade/order/history"
+      assert conn.request_path == "/trading/orders/historical-orders/list"
       q = conn.query_string
       assert q =~ "account_id=ACC-1"
       assert q =~ "page_size=100"
@@ -151,7 +151,7 @@ defmodule ExWebull.TradingTest do
 
   test "open_orders/3 hits the open path", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/trade/order/open"
+      assert conn.request_path == "/trading/orders/open-orders/list"
       q = conn.query_string
       assert q =~ "account_id=ACC-1"
       assert q =~ "page_size=50"
@@ -163,7 +163,7 @@ defmodule ExWebull.TradingTest do
 
   test "order_detail/3 sends account_id and client_order_id", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/trade/order/detail"
+      assert conn.request_path == "/trading/orders/get"
       q = conn.query_string
       assert q =~ "account_id=ACC-1"
       assert q =~ "client_order_id=COID-1"
@@ -176,7 +176,7 @@ defmodule ExWebull.TradingTest do
 
   test "activities/3 hits the trading activity list", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/trading/activity/list"
+      assert conn.request_path == "/trading/activities/cash-activities/list"
       q = conn.query_string
       assert q =~ "account_id=ACC-1"
       assert q =~ "activity_types=TRADE"
@@ -196,7 +196,7 @@ defmodule ExWebull.TradingTest do
 
   test "open_orders/3 and activities/3 work without options", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/trade/order/open"
+      assert conn.request_path == "/trading/orders/open-orders/list"
       assert conn.query_string == "account_id=ACC-1"
       Req.Test.json(conn, [])
     end)
@@ -204,7 +204,7 @@ defmodule ExWebull.TradingTest do
     assert {:ok, []} = ExWebull.Trading.open_orders(client, "ACC-1")
 
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/trading/activity/list"
+      assert conn.request_path == "/trading/activities/cash-activities/list"
       assert conn.query_string == "account_id=ACC-1"
       Req.Test.json(conn, [])
     end)

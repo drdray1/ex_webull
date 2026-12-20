@@ -17,7 +17,7 @@ defmodule ExWebull.MarketData.StreamingTest do
   test "subscribe/4 applies defaults and wraps a single symbol", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
       assert conn.method == "POST"
-      assert conn.request_path == "/openapi/market-data/streaming/subscribe"
+      assert conn.request_path == "/market-data/streaming/subscribe"
       {payload, conn} = body(conn)
       assert payload["session_id"] == "sess-1"
       assert payload["symbols"] == ["AAPL"]
@@ -49,7 +49,7 @@ defmodule ExWebull.MarketData.StreamingTest do
 
   test "unsubscribe/4 supports unsubscribe_all", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/market-data/streaming/unsubscribe"
+      assert conn.request_path == "/market-data/streaming/unsubscribe"
       {payload, conn} = body(conn)
       assert payload["unsubscribe_all"] == true
       Req.Test.json(conn, %{})

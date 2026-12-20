@@ -1,6 +1,6 @@
 defmodule ExWebull.Fundamentals.Stock do
   @moduledoc """
-  Stock fundamentals — `/openapi/fundamentals/stock/*`.
+  Stock fundamentals — `/market-data/fundamentals/*`.
 
   Single symbol per call; `:category` is `"US_STOCK"` throughout.
   """
@@ -12,7 +12,7 @@ defmodule ExWebull.Fundamentals.Stock do
 
   @doc """
   Capital flow distribution
-  (`GET /openapi/fundamentals/stock/capital-flow`).
+  (`GET /market-data/fundamentals/capital-flows/get`).
 
   ## Options
 
@@ -21,7 +21,7 @@ defmodule ExWebull.Fundamentals.Stock do
   """
   @spec capital_flow(client(), String.t(), keyword()) :: response()
   def capital_flow(client, symbol, opts \\ []) do
-    Request.get(client, "/openapi/fundamentals/stock/capital-flow",
+    Request.get(client, "/market-data/fundamentals/capital-flows/get",
       symbol: symbol,
       category: opts[:category] || "US_STOCK",
       count: opts[:count]
@@ -29,52 +29,52 @@ defmodule ExWebull.Fundamentals.Stock do
   end
 
   @doc """
-  Dividend calendar (`GET /openapi/fundamentals/stock/dividend-calendar`).
+  Dividend calendar (`GET /market-data/fundamentals/dividend-calendars/list`).
 
   The most recent 6 records.
   """
   @spec dividend_calendar(client(), String.t(), keyword()) :: response()
   def dividend_calendar(client, symbol, opts \\ []) do
-    Request.get(client, "/openapi/fundamentals/stock/dividend-calendar",
+    Request.get(client, "/market-data/fundamentals/dividend-calendars/list",
       symbol: symbol,
       category: opts[:category] || "US_STOCK"
     )
   end
 
   @doc """
-  Earnings calendar (`GET /openapi/fundamentals/stock/earnings-calendar`).
+  Earnings calendar (`GET /market-data/fundamentals/earnings-calendars/list`).
 
   EPS and revenue for the most recent 6 quarters.
   """
   @spec earnings_calendar(client(), String.t(), keyword()) :: response()
   def earnings_calendar(client, symbol, opts \\ []) do
-    Request.get(client, "/openapi/fundamentals/stock/earnings-calendar",
+    Request.get(client, "/market-data/fundamentals/earnings-calendars/list",
       symbol: symbol,
       category: opts[:category] || "US_STOCK"
     )
   end
 
   @doc """
-  SEC filings (`GET /openapi/fundamentals/stock/filings`).
+  SEC filings (`GET /market-data/fundamentals/filings/list`).
 
   The most recent 3 filings.
   """
   @spec filings(client(), String.t(), keyword()) :: response()
   def filings(client, symbol, opts \\ []) do
-    Request.get(client, "/openapi/fundamentals/stock/filings",
+    Request.get(client, "/market-data/fundamentals/filings/list",
       symbol: symbol,
       category: opts[:category] || "US_STOCK"
     )
   end
 
   @doc """
-  Forecast EPS (`GET /openapi/fundamentals/stock/forecast-eps`).
+  Forecast EPS (`GET /market-data/fundamentals/forecast-eps/get`).
 
   The most recent 5 quarters.
   """
   @spec forecast_eps(client(), String.t(), keyword()) :: response()
   def forecast_eps(client, symbol, opts \\ []) do
-    Request.get(client, "/openapi/fundamentals/stock/forecast-eps",
+    Request.get(client, "/market-data/fundamentals/forecast-eps/get",
       symbol: symbol,
       category: opts[:category] || "US_STOCK"
     )
@@ -82,7 +82,7 @@ defmodule ExWebull.Fundamentals.Stock do
 
   @doc """
   Industry peer comparison
-  (`GET /openapi/fundamentals/stock/industry-comparison`).
+  (`GET /market-data/fundamentals/industry-comparisons/get`).
 
   Up to 20 symbols ranked by the given metric.
 
@@ -92,7 +92,7 @@ defmodule ExWebull.Fundamentals.Stock do
   """
   @spec industry_comparison(client(), String.t(), keyword()) :: response()
   def industry_comparison(client, symbol, opts \\ []) do
-    Request.get(client, "/openapi/fundamentals/stock/industry-comparison",
+    Request.get(client, "/market-data/fundamentals/industry-comparisons/get",
       symbol: symbol,
       category: opts[:category] || "US_STOCK",
       sort_by: opts[:sort_by]

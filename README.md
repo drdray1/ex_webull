@@ -2,7 +2,7 @@
 
 An Elixir client for the [Webull OpenAPI](https://developer.webull.com/apis/docs/).
 
-Covers the current (`x-version: v2`) API surface:
+Covers the current (`x-version: v3`) API surface:
 
 - **Trading** — unified order placement, preview, replace, cancel, and
   batch place across equities, options, futures, crypto, and event

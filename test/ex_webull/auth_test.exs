@@ -126,7 +126,7 @@ defmodule ExWebull.AuthTest do
         Req.Test.json(conn, %{})
       end)
 
-      ExWebull.Request.get(client, "/openapi/account/list", a: 1)
+      ExWebull.Request.get(client, "/trading/accounts/list", a: 1)
     end
 
     test "signs a JSON body and query params together", %{stub: stub, client: client} do
@@ -136,7 +136,7 @@ defmodule ExWebull.AuthTest do
         Req.Test.json(conn, %{})
       end)
 
-      ExWebull.Request.post(client, "/openapi/trade/order/place", %{account_id: "ACC-1"})
+      ExWebull.Request.post(client, "/trading/orders/place", %{account_id: "ACC-1"})
     end
 
     test "a request with no credentials is left unsigned" do
@@ -151,7 +151,7 @@ defmodule ExWebull.AuthTest do
         Req.Test.json(conn, %{})
       end)
 
-      Req.get(client, url: "/openapi/account/list")
+      Req.get(client, url: "/trading/accounts/list")
     end
 
     test "repeated query keys are joined rather than overwritten", %{stub: stub, client: client} do
@@ -161,7 +161,7 @@ defmodule ExWebull.AuthTest do
         Req.Test.json(conn, %{})
       end)
 
-      Req.get(client, url: "/openapi/instrument/stock/list?symbols=AAPL&symbols=TSLA")
+      Req.get(client, url: "/trading/instruments/stocks/profiles/list?symbols=AAPL&symbols=TSLA")
     end
 
     test "a host-less request URL still signs", %{stub: stub} do
@@ -174,7 +174,7 @@ defmodule ExWebull.AuthTest do
         Req.Test.json(conn, %{})
       end)
 
-      Req.get(client, url: "http://localhost/openapi/account/list")
+      Req.get(client, url: "http://localhost/trading/accounts/list")
     end
 
     test "a URL with no path signs with an empty uri segment", %{stub: stub, client: client} do
@@ -195,7 +195,7 @@ defmodule ExWebull.AuthTest do
             Req.Test.json(conn, %{})
           end)
 
-          {:ok, %{private: %{}}} = Req.post(client, url: "/openapi/x", body: body)
+          {:ok, %{private: %{}}} = Req.post(client, url: "/trading/x", body: body)
           receive do: ({:sig, sig} -> sig)
         end
 
@@ -211,7 +211,7 @@ defmodule ExWebull.AuthTest do
       end)
 
       # The client declares JSON, so stream valid JSON chunks.
-      Req.post(client, url: "/openapi/x", body: Stream.map([~s({"a":), "1}"], & &1))
+      Req.post(client, url: "/trading/x", body: Stream.map([~s({"a":), "1}"], & &1))
     end
 
     test "a query key colliding with a sign header is joined, not replaced", %{
@@ -228,7 +228,7 @@ defmodule ExWebull.AuthTest do
         Req.Test.json(conn, %{})
       end)
 
-      Req.get(client, url: "/openapi/account/list?x-app-key=collide")
+      Req.get(client, url: "/trading/accounts/list?x-app-key=collide")
     end
   end
 end

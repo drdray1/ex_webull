@@ -1,6 +1,7 @@
 defmodule ExWebull.Instruments do
   @moduledoc """
-  Static instrument reference data — `/openapi/instrument/*`.
+  Static instrument reference data — `/trading/instruments/*` and
+  `/market-data/fundamentals/*`.
 
   Contract and security definitions for every asset class, plus company
   profiles and analyst coverage. Live prices live under
@@ -15,7 +16,7 @@ defmodule ExWebull.Instruments do
   # ---- Stocks -------------------------------------------------------------
 
   @doc """
-  Stock and ETF instruments (`GET /openapi/instrument/stock/list`).
+  Stock and ETF instruments (`GET /trading/instruments/stocks/profiles/list`).
 
   ## Options
 
@@ -28,7 +29,7 @@ defmodule ExWebull.Instruments do
   """
   @spec stocks(client(), keyword()) :: response()
   def stocks(client, opts \\ []) do
-    Request.get(client, "/openapi/instrument/stock/list",
+    Request.get(client, "/trading/instruments/stocks/profiles/list",
       category: opts[:category] || "US_STOCK",
       symbols: opts[:symbols] && Request.symbols(opts[:symbols]),
       status: opts[:status],
@@ -40,7 +41,7 @@ defmodule ExWebull.Instruments do
   # ---- Options ------------------------------------------------------------
 
   @doc """
-  Option contracts (`GET /openapi/instrument/option/contracts`).
+  Option contracts (`GET /trading/instruments/options/contracts/list`).
 
   Static contract data — one entry per OCC symbol, with strike,
   expiration, multiplier, exercise style, and optionally deliverables.
@@ -64,7 +65,7 @@ defmodule ExWebull.Instruments do
   """
   @spec options(client(), keyword()) :: response()
   def options(client, opts \\ []) do
-    Request.get(client, "/openapi/instrument/option/contracts",
+    Request.get(client, "/trading/instruments/options/contracts/list",
       category: opts[:category] || "US_OPTION",
       underlying_symbols: opts[:underlying_symbols] && Request.symbols(opts[:underlying_symbols]),
       option_symbol: opts[:option_symbol],
@@ -109,7 +110,7 @@ defmodule ExWebull.Instruments do
 
   @doc """
   Fetch the complete option contract chain for an underlying (`GET
-  /openapi/instrument/option/contracts`).
+  /trading/instruments/options/contracts/list`).
 
   Like `options/2`, except this function pages through the whole result
   set and decodes every row into the `t:option_contract/0` shape. The
@@ -301,7 +302,7 @@ defmodule ExWebull.Instruments do
   # ---- Futures ------------------------------------------------------------
 
   @doc """
-  Futures contracts (`GET /openapi/instrument/futures/list`).
+  Futures contracts (`GET /trading/instruments/futures/contracts/list`).
 
   Either `:symbols` or `:code` must be given.
 
@@ -314,7 +315,7 @@ defmodule ExWebull.Instruments do
   """
   @spec futures(client(), keyword()) :: response()
   def futures(client, opts \\ []) do
-    Request.get(client, "/openapi/instrument/futures/list",
+    Request.get(client, "/trading/instruments/futures/contracts/list",
       category: opts[:category] || "US_FUTURES",
       symbols: opts[:symbols] && Request.symbols(opts[:symbols]),
       code: opts[:code],
@@ -323,7 +324,7 @@ defmodule ExWebull.Instruments do
   end
 
   @doc """
-  Futures underlying products (`GET /openapi/instrument/futures/products`).
+  Futures underlying products (`GET /trading/instruments/futures/product-codes/list`).
 
   ## Options
 
@@ -332,16 +333,16 @@ defmodule ExWebull.Instruments do
   """
   @spec futures_products(client(), keyword()) :: response()
   def futures_products(client, opts \\ []) do
-    Request.get(client, "/openapi/instrument/futures/products",
+    Request.get(client, "/trading/instruments/futures/product-codes/list",
       category: opts[:category] || "US_FUTURES",
       product_class_id: opts[:product_class_id]
     )
   end
 
-  @doc "Futures product classes (`GET /openapi/instrument/futures/product-classes`)."
+  @doc "Futures product classes (`GET /trading/instruments/futures/product-classes/list`)."
   @spec futures_product_classes(client(), keyword()) :: response()
   def futures_product_classes(client, opts \\ []) do
-    Request.get(client, "/openapi/instrument/futures/product-classes",
+    Request.get(client, "/trading/instruments/futures/product-classes/list",
       category: opts[:category] || "US_FUTURES"
     )
   end
@@ -349,7 +350,7 @@ defmodule ExWebull.Instruments do
   # ---- Crypto -------------------------------------------------------------
 
   @doc """
-  Crypto trading pairs (`GET /openapi/instrument/crypto/list`).
+  Crypto trading pairs (`GET /trading/instruments/crypto/profiles/list`).
 
   ## Options
 
@@ -361,7 +362,7 @@ defmodule ExWebull.Instruments do
   """
   @spec crypto(client(), keyword()) :: response()
   def crypto(client, opts \\ []) do
-    Request.get(client, "/openapi/instrument/crypto/list",
+    Request.get(client, "/trading/instruments/crypto/profiles/list",
       category: opts[:category] || "US_CRYPTO",
       symbols: opts[:symbols] && Request.symbols(opts[:symbols]),
       status: opts[:status],
@@ -372,12 +373,13 @@ defmodule ExWebull.Instruments do
 
   # ---- Event contracts ----------------------------------------------------
 
-  @doc "Event contract categories (`GET /openapi/instrument/event/categories`)."
+  @doc "Event contract categories (`GET /trading/instruments/event-contracts/categories/list`)."
   @spec event_categories(client()) :: response()
-  def event_categories(client), do: Request.get(client, "/openapi/instrument/event/categories")
+  def event_categories(client),
+    do: Request.get(client, "/trading/instruments/event-contracts/categories/list")
 
   @doc """
-  Event contract series (`GET /openapi/instrument/event/series/list`).
+  Event contract series (`GET /trading/instruments/event-contracts/series/list`).
 
   A series is a template for recurring events, e.g. "Monthly Jobs Report".
 
@@ -392,7 +394,7 @@ defmodule ExWebull.Instruments do
   """
   @spec event_series(client(), keyword()) :: response()
   def event_series(client, opts \\ []) do
-    Request.get(client, "/openapi/instrument/event/series/list",
+    Request.get(client, "/trading/instruments/event-contracts/series/list",
       category: opts[:category],
       symbols: opts[:symbols] && Request.symbols(opts[:symbols]),
       page_size: opts[:page_size],
@@ -401,7 +403,7 @@ defmodule ExWebull.Instruments do
   end
 
   @doc """
-  Events within a series (`GET /openapi/instrument/event/events`).
+  Events within a series (`GET /trading/instruments/event-contracts/events/list`).
 
   ## Options
 
@@ -410,7 +412,7 @@ defmodule ExWebull.Instruments do
   """
   @spec event_events(client(), String.t(), keyword()) :: response()
   def event_events(client, series_symbol, opts \\ []) do
-    Request.get(client, "/openapi/instrument/event/events",
+    Request.get(client, "/trading/instruments/event-contracts/events/list",
       series_symbol: series_symbol,
       symbols: opts[:symbols] && Request.symbols(opts[:symbols]),
       status: opts[:status]
@@ -418,7 +420,7 @@ defmodule ExWebull.Instruments do
   end
 
   @doc """
-  Event contract markets (`GET /openapi/instrument/event/market/list`).
+  Event contract markets (`GET /trading/instruments/event-contracts/markets/list`).
 
   ## Options
 
@@ -431,7 +433,7 @@ defmodule ExWebull.Instruments do
   """
   @spec event_markets(client(), String.t(), keyword()) :: response()
   def event_markets(client, series_symbol, opts \\ []) do
-    Request.get(client, "/openapi/instrument/event/market/list",
+    Request.get(client, "/trading/instruments/event-contracts/markets/list",
       series_symbol: series_symbol,
       event_symbol: opts[:event_symbol],
       symbols: opts[:symbols] && Request.symbols(opts[:symbols]),
@@ -444,39 +446,39 @@ defmodule ExWebull.Instruments do
   # ---- Company and analyst coverage ---------------------------------------
 
   @doc """
-  Company profile (`GET /openapi/instrument/company/profile`).
+  Company profile (`GET /market-data/fundamentals/company-profiles/get`).
 
   Business description, industry, sector, CEO, and headquarters.
   """
   @spec company_profile(client(), String.t(), keyword()) :: response()
   def company_profile(client, symbol, opts \\ []) do
-    Request.get(client, "/openapi/instrument/company/profile",
+    Request.get(client, "/market-data/fundamentals/company-profiles/get",
       symbol: symbol,
       category: opts[:category] || "US_STOCK"
     )
   end
 
   @doc """
-  Analyst ratings (`GET /openapi/instrument/analyst/rating`).
+  Analyst ratings (`GET /market-data/fundamentals/analysis/ratings/get`).
 
   Counts of Strong Buy / Buy / Hold / Sell / Strong Sell ratings.
   """
   @spec analyst_rating(client(), String.t(), keyword()) :: response()
   def analyst_rating(client, symbol, opts \\ []) do
-    Request.get(client, "/openapi/instrument/analyst/rating",
+    Request.get(client, "/market-data/fundamentals/analysis/ratings/get",
       symbol: symbol,
       category: opts[:category] || "US_STOCK"
     )
   end
 
   @doc """
-  Analyst target prices (`GET /openapi/instrument/analyst/target-price`).
+  Analyst target prices (`GET /market-data/fundamentals/analysis/target-prices/get`).
 
   High, low, mean, and median targets.
   """
   @spec analyst_target_price(client(), String.t(), keyword()) :: response()
   def analyst_target_price(client, symbol, opts \\ []) do
-    Request.get(client, "/openapi/instrument/analyst/target-price",
+    Request.get(client, "/market-data/fundamentals/analysis/target-prices/get",
       symbol: symbol,
       category: opts[:category] || "US_STOCK"
     )
