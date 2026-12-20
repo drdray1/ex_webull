@@ -23,11 +23,61 @@ defmodule ExWebull.TradingTest do
       assert payload["account_id"] == "ACC-1"
       assert [%{"symbol" => "AAPL"}] = payload["new_orders"]
       refute Map.has_key?(payload, "client_combo_order_id")
+      refute Map.has_key?(hd(payload["new_orders"]), "support_trading_session")
       Req.Test.json(conn, %{"client_order_id" => "COID-1"})
     end)
 
     assert {:ok, %{"client_order_id" => "COID-1"}} =
              ExWebull.Trading.place_order(client, "ACC-1", %{symbol: "AAPL", quantity: "1"})
+  end
+
+  test "place_order/4 puts support_trading_session on every order", %{
+    stub: stub,
+    client: client
+  } do
+    Req.Test.expect(stub, fn conn ->
+      assert conn.request_path == "/trading/orders/place"
+      {:ok, body, conn} = Plug.Conn.read_body(conn)
+      payload = Jason.decode!(body)
+
+      assert [
+               %{"symbol" => "AAPL", "support_trading_session" => "ALL_DAY"},
+               %{"symbol" => "TSLA", "support_trading_session" => "ALL_DAY"}
+             ] = payload["new_orders"]
+
+      Req.Test.json(conn, %{})
+    end)
+
+    ExWebull.Trading.place_order(
+      client,
+      "ACC-1",
+      [%{symbol: "AAPL", quantity: "1"}, %{symbol: "TSLA", quantity: "1"}],
+      support_trading_session: "ALL_DAY"
+    )
+  end
+
+  test "place_order/4 keeps a session an order already carries", %{stub: stub, client: client} do
+    Req.Test.expect(stub, fn conn ->
+      {:ok, body, conn} = Plug.Conn.read_body(conn)
+      payload = Jason.decode!(body)
+
+      assert [
+               %{"symbol" => "AAPL", "support_trading_session" => "CORE"},
+               %{"symbol" => "TSLA", "support_trading_session" => "NIGHT"}
+             ] = payload["new_orders"]
+
+      Req.Test.json(conn, %{})
+    end)
+
+    ExWebull.Trading.place_order(
+      client,
+      "ACC-1",
+      [
+        %{symbol: "AAPL", support_trading_session: "CORE"},
+        %{"symbol" => "TSLA", "support_trading_session" => "NIGHT"}
+      ],
+      support_trading_session: "ALL_DAY"
+    )
   end
 
   test "place_order/4 forwards a combo id and a list of orders", %{stub: stub, client: client} do
@@ -74,15 +124,62 @@ defmodule ExWebull.TradingTest do
     ExWebull.Trading.preview_order(client, "ACC-1", %{symbol: "AAPL"})
   end
 
+  test "preview_order/4 puts support_trading_session on every order", %{
+    stub: stub,
+    client: client
+  } do
+    Req.Test.expect(stub, fn conn ->
+      assert conn.request_path == "/trading/orders/preview"
+      {:ok, body, conn} = Plug.Conn.read_body(conn)
+      payload = Jason.decode!(body)
+
+      assert [%{"symbol" => "AAPL", "support_trading_session" => "ALL"}] = payload["new_orders"]
+
+      Req.Test.json(conn, %{})
+    end)
+
+    ExWebull.Trading.preview_order(
+      client,
+      "ACC-1",
+      [%{symbol: "AAPL", quantity: "1"}],
+      support_trading_session: "ALL"
+    )
+  end
+
   test "batch_place_orders/3 posts batch_orders", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
       assert conn.request_path == "/trading/orders/batch-place"
       {:ok, body, conn} = Plug.Conn.read_body(conn)
-      assert %{"batch_orders" => [_, _]} = Jason.decode!(body)
+      assert [%{"symbol" => "AAPL"}, %{"symbol" => "TSLA"}] = Jason.decode!(body)["batch_orders"]
       Req.Test.json(conn, %{})
     end)
 
     ExWebull.Trading.batch_place_orders(client, "ACC-1", [%{symbol: "AAPL"}, %{symbol: "TSLA"}])
+  end
+
+  test "batch_place_orders/4 puts support_trading_session on every order", %{
+    stub: stub,
+    client: client
+  } do
+    Req.Test.expect(stub, fn conn ->
+      assert conn.request_path == "/trading/orders/batch-place"
+      {:ok, body, conn} = Plug.Conn.read_body(conn)
+      payload = Jason.decode!(body)
+
+      assert [
+               %{"symbol" => "AAPL", "support_trading_session" => "ALL_DAY"},
+               %{"symbol" => "TSLA", "support_trading_session" => "ALL_DAY"}
+             ] = payload["batch_orders"]
+
+      Req.Test.json(conn, %{})
+    end)
+
+    ExWebull.Trading.batch_place_orders(
+      client,
+      "ACC-1",
+      [%{symbol: "AAPL"}, %{symbol: "TSLA"}],
+      support_trading_session: "ALL_DAY"
+    )
   end
 
   test "replace_order/3 posts modify_orders", %{stub: stub, client: client} do

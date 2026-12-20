@@ -59,13 +59,27 @@ defmodule ExWebull.Trading do
   `new_orders` is an order map or a list of them. Pass
   `:client_combo_order_id` when `combo_type` is not `NORMAL`; the server
   generates one otherwise.
+
+  ## Options
+
+    - `:client_combo_order_id` — combo id; the server generates one
+      when not given and `combo_type` is `NORMAL`.
+    - `:support_trading_session` — trading session for every order
+      that does not carry its own. U.S. stocks: `"CORE"`, `"ALL"`,
+      `"NIGHT"`, or `"ALL_DAY"` (8pm ET to 8pm ET next day; limit
+      orders only, no fractional shares, no short selling). U.S.
+      options: `"CORE"` (the default) or `"ALL"`.
   """
   @spec place_order(client(), String.t(), map() | [map()], keyword()) :: response()
   def place_order(client, account_id, new_orders, opts \\ []) do
     Request.post(client, "/trading/orders/place", %{
       account_id: account_id,
       client_combo_order_id: Keyword.get(opts, :client_combo_order_id),
-      new_orders: List.wrap(new_orders)
+      new_orders:
+        put_support_trading_session(
+          List.wrap(new_orders),
+          opts[:support_trading_session]
+        )
     })
   end
 
@@ -73,13 +87,26 @@ defmodule ExWebull.Trading do
   Previews orders before placement (`POST /trading/orders/preview`).
 
   Returns estimated amount and cost. Not supported for crypto.
+
+  ## Options
+
+    - `:client_combo_order_id` — combo id for non-`NORMAL` orders.
+    - `:support_trading_session` — trading session for every order
+      that does not carry its own. U.S. stocks: `"CORE"`, `"ALL"`,
+      `"NIGHT"`, or `"ALL_DAY"` (8pm ET to 8pm ET next day; limit
+      orders only, no fractional shares, no short selling). U.S.
+      options: `"CORE"` (the default) or `"ALL"`.
   """
   @spec preview_order(client(), String.t(), map() | [map()], keyword()) :: response()
   def preview_order(client, account_id, new_orders, opts \\ []) do
     Request.post(client, "/trading/orders/preview", %{
       account_id: account_id,
       client_combo_order_id: Keyword.get(opts, :client_combo_order_id),
-      new_orders: List.wrap(new_orders)
+      new_orders:
+        put_support_trading_session(
+          List.wrap(new_orders),
+          opts[:support_trading_session]
+        )
     })
   end
 
@@ -87,13 +114,38 @@ defmodule ExWebull.Trading do
   Submits up to 50 orders at once (`POST /trading/orders/batch-place`).
 
   Stocks only, and not enabled for all accounts.
+
+  ## Options
+
+    - `:support_trading_session` — trading session for every order
+      that does not carry its own. U.S. stocks: `"CORE"`, `"ALL"`,
+      `"NIGHT"`, or `"ALL_DAY"` (8pm ET to 8pm ET next day; limit
+      orders only, no fractional shares, no short selling). U.S.
+      options: `"CORE"` (the default) or `"ALL"`.
   """
-  @spec batch_place_orders(client(), String.t(), [map()]) :: response()
-  def batch_place_orders(client, account_id, batch_orders) do
+  @spec batch_place_orders(client(), String.t(), [map()], keyword()) :: response()
+  def batch_place_orders(client, account_id, batch_orders, opts \\ []) do
     Request.post(client, "/trading/orders/batch-place", %{
       account_id: account_id,
-      batch_orders: List.wrap(batch_orders)
+      batch_orders:
+        put_support_trading_session(List.wrap(batch_orders), opts[:support_trading_session])
     })
+  end
+
+  # `support_trading_session` is a per-order field in the v3 schema, so
+  # the opt is applied to each order that does not already carry it —
+  # under either atom or string keys. Omitted leaves orders untouched.
+  defp put_support_trading_session(orders, nil), do: orders
+
+  defp put_support_trading_session(orders, session) do
+    Enum.map(orders, fn order ->
+      if Map.has_key?(order, :support_trading_session) or
+           Map.has_key?(order, "support_trading_session") do
+        order
+      else
+        Map.put(order, :support_trading_session, session)
+      end
+    end)
   end
 
   @doc """
