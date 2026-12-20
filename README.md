@@ -8,7 +8,8 @@ Covers the current (`x-version: v2`) API surface:
   batch place across equities, options, futures, crypto, and event
   contracts; order history, open orders, order detail, and the
   settlement activity ledger.
-- **Accounts** — account list, balances, and option-aware positions.
+- **Accounts** — account list, balances, and positions with cost
+  basis and option legs.
 - **Instruments** — stock, option contract, futures, crypto, and event
   contract reference data, plus company profiles and analyst coverage.
 - **Market data** — snapshots, quotes, ticks, bars, and footprint for
@@ -26,7 +27,7 @@ reference vectors in the signature docs.
 ```elixir
 def deps do
   [
-    {:ex_webull, "~> 0.1.2"}
+    {:ex_webull, "~> 0.2.0"}
   ]
 end
 ```
@@ -163,6 +164,17 @@ alias ExWebull.MarketData
 {:ok, fin}   = ExWebull.Fundamentals.Financial.income(md, "AAPL", type: "ANNUAL")
 ```
 
+The bars endpoints look back at most 1,825 days for daily timespans
+and 180 days for intraday ones, and cap each response at `:count`
+bars. Older `:start_time` / `:end_time` values are clamped to the
+window instead of failing with HTTP 417, and
+`MarketData.Stock.bars_history/4` pages backward to fill the whole
+window:
+
+```elixir
+{:ok, daily} = MarketData.Stock.bars_history(md, "AAPL", "D")
+```
+
 ### Streaming market data (MQTT)
 
 Pick a `session_id`, connect, then tell Webull what to push:
@@ -214,8 +226,29 @@ config :ex_webull, :config,
   mqtt_port: 1883,
   trade_events_host: "events-api.webull.com",
   trade_events_port: 443,
-  region: "US"
+  region: "US",
+  timeout: 30_000
 ```
+
+`timeout` is the per-request receive timeout in milliseconds (default
+30_000); a per-client `:receive_timeout` option still wins. The client
+retries transient failures up to 3 times with exponential backoff, so a
+dead endpoint can hold a call for roughly `4 × timeout` — lower it when
+your caller runs under a tighter budget.
+
+## Error Handling
+
+Every endpoint funnels its result through `ExWebull.Client.handle_response/1`,
+so failures arrive as tagged tuples with the response body exposed:
+
+| Shape | Meaning |
+|---|---|
+| `{:error, {:unauthorized, body}}` | HTTP 401 — bad app key/secret or expired access token |
+| `{:error, {:forbidden, body}}` | HTTP 403; market-data entitlement failures carry `%{"error_code" => "MARKET_DATA_NOT_SUBSCRIBED"}` |
+| `{:error, {:not_found, body}}` | HTTP 404 |
+| `{:error, {:rate_limited, body}}` | HTTP 429 |
+| `{:error, {:api_error, status, body}}` | any other 4xx/5xx |
+| `{:error, {:connection_error, reason}}` | the request never got an answer (DNS, TCP, TLS, timeout) |
 
 ## Scope
 

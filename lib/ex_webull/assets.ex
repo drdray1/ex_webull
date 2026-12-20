@@ -39,7 +39,16 @@ defmodule ExWebull.Assets do
   def balance(client, account_id),
     do: Request.get(client, "/openapi/assets/balance", account_id: account_id)
 
-  @doc "Positions, with option legs (`GET /openapi/assets/positions`)."
+  @doc """
+  Positions, with cost basis and option legs (`GET /openapi/assets/positions`).
+
+  One entry per held position, whatever the `instrument_type` —
+  `"EQUITY"`, `"OPTION"`, `"FUTURES"`, `"CRYPTO"`, or `"EVENT"`. Every
+  position carries `cost_price` (the cost basis), `last_price`,
+  `unrealized_profit_loss`, `quantity`, and `currency`; option and
+  combo positions also carry `"option_strategy"` and a `"legs"` array
+  describing the contracts held (see the module example above).
+  """
   @spec positions(client(), String.t()) :: response()
   def positions(client, account_id),
     do: Request.get(client, "/openapi/assets/positions", account_id: account_id)
