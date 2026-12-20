@@ -16,6 +16,7 @@ defmodule ExWebull.TradeEvents.ConnectionTest do
   alias ExWebull.Proto.Events.SubscribeResponse
   alias ExWebull.TradeEvents.Connection
   alias ExWebull.TradeEvents.Event
+  alias ExWebull.Transport
 
   defp state(overrides \\ %{}) do
     Map.merge(%{subscribers: MapSet.new(), channel: nil}, overrides)
@@ -90,7 +91,7 @@ defmodule ExWebull.TradeEvents.ConnectionTest do
   test "terminate/2 disconnects an open channel" do
     test = self()
 
-    stub(GRPC.Stub, :disconnect, fn @channel ->
+    stub(Transport, :grpc_disconnect, fn @channel ->
       send(test, :disconnected)
       {:ok, @channel}
     end)

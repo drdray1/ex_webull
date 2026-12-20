@@ -28,8 +28,9 @@ defmodule ExWebull.TradeEvents.Connection do
   use GenServer
   require Logger
 
-  alias ExWebull.Proto.Events.{EventService.Stub, SubscribeRequest, SubscribeResponse}
+  alias ExWebull.Proto.Events.{SubscribeRequest, SubscribeResponse}
   alias ExWebull.TradeEvents.{Auth, Event}
+  alias ExWebull.Transport
 
   @type t :: GenServer.server()
 
@@ -133,7 +134,7 @@ defmodule ExWebull.TradeEvents.Connection do
 
   @impl true
   def terminate(_reason, state) do
-    if state.channel, do: GRPC.Stub.disconnect(state.channel)
+    if state.channel, do: Transport.grpc_disconnect(state.channel)
     :ok
   end
 
@@ -157,8 +158,8 @@ defmodule ExWebull.TradeEvents.Connection do
     # grpc 1.0 defaults to the Gun adapter and makes gun an optional dep; we
     # ask for Mint explicitly so the transport matches what we actually pull in.
     with {:ok, channel} <-
-           GRPC.Stub.connect(target, cred: cred, adapter: GRPC.Client.Adapters.Mint),
-         {:ok, stream} <- Stub.subscribe(channel, request, metadata: metadata) do
+           Transport.grpc_connect(target, cred: cred, adapter: GRPC.Client.Adapters.Mint),
+         {:ok, stream} <- Transport.events_subscribe(channel, request, metadata: metadata) do
       owner = self()
       pid = spawn_link(fn -> consume(stream, owner) end)
       {:ok, %{state | channel: channel, consumer_pid: pid}}

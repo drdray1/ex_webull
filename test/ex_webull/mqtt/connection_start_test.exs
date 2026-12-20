@@ -1,18 +1,21 @@
 defmodule ExWebull.Mqtt.ConnectionStartTest do
   @moduledoc """
   Exercises `start_link/1` and the client API against a mocked
-  `Tortoise311.Connection`, so no socket is opened.
+  `ExWebull.Transport` adapter (which stands in for the giant generated
+  `Tortoise311.Connection` module), so no socket is opened.
 
   Why this module cannot be `async: true`: every test here starts the
   `ExWebull.Mqtt.Connection` GenServer, and `init/1` calls the patched
-  `Tortoise311.Connection.start_link/1` — as do the subscribe and
+  `ExWebull.Transport.mqtt_start_link/1` — as do the subscribe and
   unsubscribe `handle_call/3` clauses — *from the GenServer's own
   process*. Private Mimic stubs are only visible to the process that set
   them up, so the patches must be installed globally via
   `setup :set_mimic_global`, and global Mimic requires `async: false`.
   Even the tests whose interesting assertions are pure callbacks
   (add/remove subscriber, session_id) need the patched startup to get a
-  running connection, so they stay here too.
+  running connection, so they stay here too. Mocking the small adapter
+  instead of the giant generated module only changes what gets patched,
+  not who sees it.
 
   Callback-level assertions that do not need the global patches live in
   the async `ExWebull.Mqtt.ConnectionTest` instead.
@@ -21,23 +24,24 @@ defmodule ExWebull.Mqtt.ConnectionStartTest do
   use Mimic
 
   alias ExWebull.Mqtt.Connection
+  alias ExWebull.Transport
 
   setup :set_mimic_global
 
   setup do
-    stub(Tortoise311.Connection, :start_link, fn _opts ->
+    stub(Transport, :mqtt_start_link, fn _opts ->
       {:ok, spawn(fn -> Process.sleep(:infinity) end)}
     end)
 
-    stub(Tortoise311.Connection, :subscribe, fn _cid, _topic, _opts -> :ok end)
-    stub(Tortoise311.Connection, :unsubscribe, fn _cid, _topic -> :ok end)
+    stub(Transport, :mqtt_subscribe, fn _cid, _topic, _opts -> :ok end)
+    stub(Transport, :mqtt_unsubscribe, fn _cid, _topic -> :ok end)
     :ok
   end
 
   defp capture_connect_opts do
     test = self()
 
-    expect(Tortoise311.Connection, :start_link, fn opts ->
+    expect(Transport, :mqtt_start_link, fn opts ->
       send(test, {:connect_opts, opts})
       {:ok, spawn(fn -> Process.sleep(:infinity) end)}
     end)
@@ -96,7 +100,7 @@ defmodule ExWebull.Mqtt.ConnectionStartTest do
     assert Connection.session_id(name) == "sess-n"
     Connection.stop(name)
 
-    expect(Tortoise311.Connection, :start_link, fn _opts -> {:error, :econnrefused} end)
+    expect(Transport, :mqtt_start_link, fn _opts -> {:error, :econnrefused} end)
     Process.flag(:trap_exit, true)
 
     assert {:error, {:mqtt_connect_failed, :econnrefused}} =
@@ -106,12 +110,12 @@ defmodule ExWebull.Mqtt.ConnectionStartTest do
   test "subscribe_topic/2 and unsubscribe_topic/2 wrap single topics" do
     test = self()
 
-    expect(Tortoise311.Connection, :subscribe, 2, fn cid, topic, qos: 0 ->
+    expect(Transport, :mqtt_subscribe, 2, fn cid, topic, qos: 0 ->
       send(test, {:sub, cid, topic})
       :ok
     end)
 
-    expect(Tortoise311.Connection, :unsubscribe, fn cid, topic ->
+    expect(Transport, :mqtt_unsubscribe, fn cid, topic ->
       send(test, {:unsub, cid, topic})
       :ok
     end)

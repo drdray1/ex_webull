@@ -6,6 +6,7 @@ defmodule ExWebull.Mqtt.ConnectionTest do
 
   alias ExWebull.Mqtt.Connection
   alias ExWebull.Proto.Message, as: P
+  alias ExWebull.Transport
 
   # `init/1` opens a live socket, so the callbacks are exercised directly
   # against a hand-built state.
@@ -37,7 +38,7 @@ defmodule ExWebull.Mqtt.ConnectionTest do
   end
 
   test "subscribe and unsubscribe track topics and call Tortoise" do
-    expect(Tortoise311.Connection, :subscribe, 2, fn "sess-1", topic, qos: 0 ->
+    expect(Transport, :mqtt_subscribe, 2, fn "sess-1", topic, qos: 0 ->
       send(self(), {:subscribed, topic})
       :ok
     end)
@@ -49,7 +50,7 @@ defmodule ExWebull.Mqtt.ConnectionTest do
     assert_received {:subscribed, "snapshot"}
     assert_received {:subscribed, "tick"}
 
-    expect(Tortoise311.Connection, :unsubscribe, fn "sess-1", "tick" -> :ok end)
+    expect(Transport, :mqtt_unsubscribe, fn "sess-1", "tick" -> :ok end)
     assert {:reply, :ok, s} = Connection.handle_call({:unsubscribe, ["tick"]}, self(), s)
     assert MapSet.equal?(s.topics, MapSet.new(["snapshot"]))
   end

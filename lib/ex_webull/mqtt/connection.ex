@@ -47,6 +47,7 @@ defmodule ExWebull.Mqtt.Connection do
   require Logger
 
   alias ExWebull.Mqtt.Message
+  alias ExWebull.Transport
 
   @type t :: GenServer.server()
 
@@ -125,7 +126,7 @@ defmodule ExWebull.Mqtt.Connection do
       subscriptions: []
     ]
 
-    case Tortoise311.Connection.start_link(connect_opts) do
+    case Transport.mqtt_start_link(connect_opts) do
       {:ok, _pid} ->
         {:ok,
          %{
@@ -152,12 +153,12 @@ defmodule ExWebull.Mqtt.Connection do
   end
 
   def handle_call({:subscribe, topics}, _from, %{session_id: sid} = state) do
-    for t <- topics, do: Tortoise311.Connection.subscribe(sid, t, qos: 0)
+    for t <- topics, do: Transport.mqtt_subscribe(sid, t, qos: 0)
     {:reply, :ok, %{state | topics: Enum.into(topics, state.topics)}}
   end
 
   def handle_call({:unsubscribe, topics}, _from, %{session_id: sid} = state) do
-    for t <- topics, do: Tortoise311.Connection.unsubscribe(sid, t)
+    for t <- topics, do: Transport.mqtt_unsubscribe(sid, t)
     new_topics = Enum.reduce(topics, state.topics, &MapSet.delete(&2, &1))
     {:reply, :ok, %{state | topics: new_topics}}
   end
