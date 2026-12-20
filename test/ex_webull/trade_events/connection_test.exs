@@ -2,8 +2,14 @@ defmodule ExWebull.TradeEvents.ConnectionTest do
   @moduledoc """
   Unit tests exercise the GenServer callbacks directly — `init/1`/`open_stream`
   open a live gRPC stream and are left to integration testing.
+
+  The `terminate/2` check moved here from the synchronous
+  `ConnectionStartTest`: it runs in the test process, so a private Mimic
+  stub is enough — no `set_mimic_global`, and this module stays
+  `async: true`.
   """
   use ExUnit.Case, async: true
+  use Mimic
 
   import ExUnit.CaptureLog
 
@@ -74,5 +80,25 @@ defmodule ExWebull.TradeEvents.ConnectionTest do
   test "handle_info ignores unexpected messages" do
     s = state()
     assert {:noreply, ^s} = Connection.handle_info(:unexpected, s)
+  end
+
+  # Moved here from the synchronous `ConnectionStartTest`: `terminate/2`
+  # runs in the test process, so a private (non-global) Mimic stub is
+  # enough — it does not need `set_mimic_global`.
+  @channel :fake_channel
+
+  test "terminate/2 disconnects an open channel" do
+    test = self()
+
+    stub(GRPC.Stub, :disconnect, fn @channel ->
+      send(test, :disconnected)
+      {:ok, @channel}
+    end)
+
+    assert :ok = Connection.terminate(:normal, %{channel: @channel})
+    assert_received :disconnected
+
+    assert :ok = Connection.terminate(:normal, %{channel: nil})
+    refute_received :disconnected
   end
 end
