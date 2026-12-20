@@ -1,7 +1,7 @@
 defmodule ExWebull.MarketData.Streaming do
   @moduledoc """
   Subscription management for the MQTT market-data stream —
-  `/openapi/market-data/streaming/*`.
+  `/market-data/streaming/*`.
 
   Subscriptions are keyed by the `session_id` you used as the MQTT
   ClientId, so establish the MQTT connection first:
@@ -28,7 +28,7 @@ defmodule ExWebull.MarketData.Streaming do
 
   @doc """
   Subscribes to real-time data
-  (`POST /openapi/market-data/streaming/subscribe`).
+  (`POST /market-data/streaming/subscribe`).
 
   `symbols` is a symbol or list of up to 100.
 
@@ -43,7 +43,7 @@ defmodule ExWebull.MarketData.Streaming do
   """
   @spec subscribe(client(), String.t(), String.t() | [String.t()], keyword()) :: response()
   def subscribe(client, session_id, symbols, opts \\ []) do
-    Request.post(client, "/openapi/market-data/streaming/subscribe", %{
+    Request.post(client, "/market-data/streaming/subscribe", %{
       session_id: session_id,
       symbols: List.wrap(symbols),
       category: opts[:category] || "US_STOCK",
@@ -55,7 +55,7 @@ defmodule ExWebull.MarketData.Streaming do
   end
 
   @doc """
-  Unsubscribes (`POST /openapi/market-data/streaming/unsubscribe`).
+  Unsubscribes (`POST /market-data/streaming/unsubscribe`).
 
   Releases the topic quota. Rate limited to one call per second.
 
@@ -68,7 +68,7 @@ defmodule ExWebull.MarketData.Streaming do
   """
   @spec unsubscribe(client(), String.t(), String.t() | [String.t()], keyword()) :: response()
   def unsubscribe(client, session_id, symbols, opts \\ []) do
-    Request.post(client, "/openapi/market-data/streaming/unsubscribe", %{
+    Request.post(client, "/market-data/streaming/unsubscribe", %{
       session_id: session_id,
       symbols: List.wrap(symbols),
       category: opts[:category] || "US_STOCK",

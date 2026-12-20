@@ -33,7 +33,7 @@ defmodule ExWebull.Fixtures do
 
   @doc """
   Returns a canned combo-order entry for a single-leg option order,
-  shaped like `GET /openapi/trade/order/history`.
+  shaped like `GET /trading/orders/historical-orders/list`.
   """
   def option_combo_order do
     %{
@@ -120,7 +120,7 @@ defmodule ExWebull.Fixtures do
 
   @doc """
   Returns a canned option-contracts list response for
-  `GET /openapi/instrument/option/contracts`: string-keyed contract
+  `GET /trading/instruments/options/contracts/list`: string-keyed contract
   rows with string-encoded numerics, one CALL and one PUT.
   """
   def option_contracts_response do

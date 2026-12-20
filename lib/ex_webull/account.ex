@@ -10,7 +10,7 @@ defmodule ExWebull.Account do
   @type client :: Req.Request.t()
   @type response :: {:ok, term()} | {:error, term()}
 
-  @doc "Lists the subscribed brokerage accounts (`GET /openapi/account/list`)."
+  @doc "Lists the subscribed brokerage accounts (`GET /trading/accounts/list`)."
   @spec list(client()) :: response()
-  def list(client), do: Request.get(client, "/openapi/account/list")
+  def list(client), do: Request.get(client, "/trading/accounts/list")
 end

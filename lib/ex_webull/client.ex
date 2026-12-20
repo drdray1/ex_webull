@@ -37,7 +37,8 @@ defmodule ExWebull.Client do
 
     - `:access_token` — value for the `x-access-token` header.
     - `:base_url` — override the HTTP base URL (default from app config).
-    - `:api_version` — `x-version` header value (default `"v2"`).
+    - `:api_version` — `x-version` header value (default `"v3"`; the API
+      still accepts `"v2"`).
     - `:plug` — inject a `Req.Test` stub.
     - `:receive_timeout` — override receive timeout in ms (default from
       `timeout/0`, i.e. app config).
@@ -50,7 +51,7 @@ defmodule ExWebull.Client do
     headers =
       [
         {"content-type", "application/json"},
-        {"x-version", Keyword.get(opts, :api_version, "v2")}
+        {"x-version", Keyword.get(opts, :api_version, "v3")}
       ]
       |> maybe_token(Keyword.get(opts, :access_token))
 

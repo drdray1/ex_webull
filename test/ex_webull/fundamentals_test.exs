@@ -23,22 +23,22 @@ defmodule ExWebull.FundamentalsTest do
   end
 
   test "stock fundamentals hit their paths", %{stub: stub, client: client} do
-    expect_path(stub, "/openapi/fundamentals/stock/capital-flow", %{"count" => "3"})
+    expect_path(stub, "/market-data/fundamentals/capital-flows/get", %{"count" => "3"})
     Stock.capital_flow(client, "AAPL", count: 3)
 
-    expect_path(stub, "/openapi/fundamentals/stock/dividend-calendar")
+    expect_path(stub, "/market-data/fundamentals/dividend-calendars/list")
     Stock.dividend_calendar(client, "AAPL")
 
-    expect_path(stub, "/openapi/fundamentals/stock/earnings-calendar")
+    expect_path(stub, "/market-data/fundamentals/earnings-calendars/list")
     Stock.earnings_calendar(client, "AAPL")
 
-    expect_path(stub, "/openapi/fundamentals/stock/filings")
+    expect_path(stub, "/market-data/fundamentals/filings/list")
     Stock.filings(client, "AAPL")
 
-    expect_path(stub, "/openapi/fundamentals/stock/forecast-eps")
+    expect_path(stub, "/market-data/fundamentals/forecast-eps/get")
     Stock.forecast_eps(client, "AAPL")
 
-    expect_path(stub, "/openapi/fundamentals/stock/industry-comparison", %{
+    expect_path(stub, "/market-data/fundamentals/industry-comparisons/get", %{
       "sort_by" => "PE_TTM"
     })
 
@@ -47,10 +47,10 @@ defmodule ExWebull.FundamentalsTest do
 
   test "financial statements forward type and count", %{stub: stub, client: client} do
     for {fun, path} <- [
-          {:income, "/openapi/fundamentals/financial/income"},
-          {:balance_sheet, "/openapi/fundamentals/financial/balance-sheet"},
-          {:cash_flow, "/openapi/fundamentals/financial/cash-flow"},
-          {:indicators, "/openapi/fundamentals/financial/indicators"}
+          {:income, "/market-data/fundamentals/income-statements/get"},
+          {:balance_sheet, "/market-data/fundamentals/balance-sheets/get"},
+          {:cash_flow, "/market-data/fundamentals/cash-flows/get"},
+          {:indicators, "/market-data/fundamentals/indicators/get"}
         ] do
       expect_path(stub, path, %{"type" => "ANNUAL", "count" => "10"})
       apply(Financial, fun, [client, "AAPL", [type: "ANNUAL", count: 10]])
@@ -59,7 +59,7 @@ defmodule ExWebull.FundamentalsTest do
 
   test "financial alert takes no statement options", %{stub: stub, client: client} do
     Req.Test.expect(stub, fn conn ->
-      assert conn.request_path == "/openapi/fundamentals/financial/alert"
+      assert conn.request_path == "/market-data/fundamentals/financial-alerts/get"
       refute Map.has_key?(query(conn), "type")
       Req.Test.json(conn, %{})
     end)
@@ -69,13 +69,13 @@ defmodule ExWebull.FundamentalsTest do
 
   test "fund endpoints hit their paths", %{stub: stub, client: client} do
     for {fun, path} <- [
-          {:brief, "/openapi/fundamentals/fund/brief"},
-          {:performance, "/openapi/fundamentals/fund/performance"},
-          {:holdings, "/openapi/fundamentals/fund/holdings"},
-          {:allocation, "/openapi/fundamentals/fund/allocation"},
-          {:rating, "/openapi/fundamentals/fund/rating"},
-          {:splits, "/openapi/fundamentals/fund/splits"},
-          {:files, "/openapi/fundamentals/fund/files"}
+          {:brief, "/market-data/fundamentals/fund-brief/get"},
+          {:performance, "/market-data/fundamentals/fund-performances/get"},
+          {:holdings, "/market-data/fundamentals/fund-holdings/get"},
+          {:allocation, "/market-data/fundamentals/fund-allocations/get"},
+          {:rating, "/market-data/fundamentals/fund-ratings/get"},
+          {:splits, "/market-data/fundamentals/fund-splits/get"},
+          {:files, "/market-data/fundamentals/fund-files/get"}
         ] do
       expect_path(stub, path)
       apply(Fund, fun, [client, "AAPL"])
@@ -83,14 +83,14 @@ defmodule ExWebull.FundamentalsTest do
   end
 
   test "fund net_value/3 and dividends/3 page", %{stub: stub, client: client} do
-    expect_path(stub, "/openapi/fundamentals/fund/net-value", %{
+    expect_path(stub, "/market-data/fundamentals/fund-net-values/get", %{
       "last_date" => "2026-01-01",
       "count" => "20"
     })
 
     Fund.net_value(client, "AAPL", last_date: "2026-01-01", count: 20)
 
-    expect_path(stub, "/openapi/fundamentals/fund/dividends", %{
+    expect_path(stub, "/market-data/fundamentals/fund-dividends/get", %{
       "page_index" => "2",
       "page_size" => "20"
     })
@@ -103,17 +103,18 @@ defmodule ExWebull.FundamentalsTest do
     client: client
   } do
     calls = [
-      {"/openapi/fundamentals/financial/income", fn -> Financial.income(client, "AAPL") end},
-      {"/openapi/fundamentals/financial/balance-sheet",
+      {"/market-data/fundamentals/income-statements/get",
+       fn -> Financial.income(client, "AAPL") end},
+      {"/market-data/fundamentals/balance-sheets/get",
        fn -> Financial.balance_sheet(client, "AAPL") end},
-      {"/openapi/fundamentals/financial/cash-flow",
-       fn -> Financial.cash_flow(client, "AAPL") end},
-      {"/openapi/fundamentals/financial/indicators",
+      {"/market-data/fundamentals/cash-flows/get", fn -> Financial.cash_flow(client, "AAPL") end},
+      {"/market-data/fundamentals/indicators/get",
        fn -> Financial.indicators(client, "AAPL") end},
-      {"/openapi/fundamentals/fund/net-value", fn -> Fund.net_value(client, "AAPL") end},
-      {"/openapi/fundamentals/fund/dividends", fn -> Fund.dividends(client, "AAPL") end},
-      {"/openapi/fundamentals/stock/capital-flow", fn -> Stock.capital_flow(client, "AAPL") end},
-      {"/openapi/fundamentals/stock/industry-comparison",
+      {"/market-data/fundamentals/fund-net-values/get", fn -> Fund.net_value(client, "AAPL") end},
+      {"/market-data/fundamentals/fund-dividends/get", fn -> Fund.dividends(client, "AAPL") end},
+      {"/market-data/fundamentals/capital-flows/get",
+       fn -> Stock.capital_flow(client, "AAPL") end},
+      {"/market-data/fundamentals/industry-comparisons/get",
        fn -> Stock.industry_comparison(client, "AAPL") end}
     ]
 

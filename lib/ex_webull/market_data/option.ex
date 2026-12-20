@@ -1,6 +1,6 @@
 defmodule ExWebull.MarketData.Option do
   @moduledoc """
-  Option market data — `/openapi/market-data/option/*`.
+  Option market data — `/market-data/options/*`.
 
   Symbols are OCC contract symbols, e.g. `"AAPL260619C00180000"`. Look
   them up with `ExWebull.Instruments.options/2`.
@@ -15,7 +15,7 @@ defmodule ExWebull.MarketData.Option do
   @type response :: {:ok, term()} | {:error, term()}
 
   @doc """
-  Real-time snapshots (`GET /openapi/market-data/option/snapshot`).
+  Real-time snapshots (`GET /market-data/options/snapshots/list`).
 
   `symbols` is an OCC symbol or a list of up to 20. Includes greeks
   (delta, gamma, theta, vega, rho), implied volatility, open interest,
@@ -23,20 +23,20 @@ defmodule ExWebull.MarketData.Option do
   """
   @spec snapshot(client(), String.t() | [String.t()], keyword()) :: response()
   def snapshot(client, symbols, opts \\ []) do
-    Request.get(client, "/openapi/market-data/option/snapshot",
+    Request.get(client, "/market-data/options/snapshots/list",
       symbols: Request.symbols(symbols),
       category: opts[:category] || "US_OPTION"
     )
   end
 
   @doc """
-  Tick-by-tick trades (`GET /openapi/market-data/option/tick`).
+  Tick-by-tick trades (`GET /market-data/options/ticks/list`).
 
   Sorted newest first. `count` is capped at 1200.
   """
   @spec tick(client(), String.t(), pos_integer(), keyword()) :: response()
   def tick(client, symbol, count, opts \\ []) do
-    Request.get(client, "/openapi/market-data/option/tick",
+    Request.get(client, "/market-data/options/ticks/list",
       symbol: symbol,
       category: opts[:category] || "US_OPTION",
       count: count
@@ -44,7 +44,7 @@ defmodule ExWebull.MarketData.Option do
   end
 
   @doc """
-  Historical bars (`GET /openapi/market-data/option/bars`).
+  Historical bars (`GET /market-data/options/bars/list`).
 
   `symbols` is an OCC symbol or a list of up to 20. `timespan` is one of
   `"M1"`, `"M5"`, `"M15"`, `"M30"`, `"M60"`, `"M120"`, `"M240"`, `"D"`,
@@ -57,7 +57,7 @@ defmodule ExWebull.MarketData.Option do
   """
   @spec bars(client(), String.t() | [String.t()], String.t(), keyword()) :: response()
   def bars(client, symbols, timespan, opts \\ []) do
-    Request.get(client, "/openapi/market-data/option/bars",
+    Request.get(client, "/market-data/options/bars/list",
       symbols: Request.symbols(symbols),
       category: opts[:category] || "US_OPTION",
       timespan: timespan,

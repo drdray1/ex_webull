@@ -1,6 +1,6 @@
 defmodule ExWebull.MarketData.Screener do
   @moduledoc """
-  Ranked stock lists — `/openapi/market-data/screener/*`.
+  Ranked stock lists — `/market-data/screeners/*`.
 
   `:sort_by` accepts `"CHANGE_RATIO"`, `"RELATIVE_VOLUME_10D"`,
   `"MARKET_VALUE"`, `"CLOSE"`, `"PRICE"`, `"PE_TTM"`, `"HIGH"`,
@@ -16,7 +16,7 @@ defmodule ExWebull.MarketData.Screener do
 
   @doc """
   Top gainers and losers
-  (`GET /openapi/market-data/screener/gainers-losers`).
+  (`GET /market-data/screeners/gainers-losers/list`).
 
   Losers are the same list sorted the other way: pass
   `sort_by: "CHANGE_RATIO", direction: "ASC"`.
@@ -33,7 +33,7 @@ defmodule ExWebull.MarketData.Screener do
   """
   @spec gainers_losers(client(), keyword()) :: response()
   def gainers_losers(client, opts \\ []) do
-    Request.get(client, "/openapi/market-data/screener/gainers-losers",
+    Request.get(client, "/market-data/screeners/gainers-losers/list",
       category: opts[:category] || "US_STOCK",
       rank_type: opts[:rank_type] || "DAY_1",
       sort_by: opts[:sort_by] || "CHANGE_RATIO",
@@ -45,7 +45,7 @@ defmodule ExWebull.MarketData.Screener do
 
   @doc """
   Most actively traded stocks
-  (`GET /openapi/market-data/screener/top-active`).
+  (`GET /market-data/screeners/top-actives/list`).
 
   ## Options
 
@@ -57,7 +57,7 @@ defmodule ExWebull.MarketData.Screener do
   """
   @spec top_active(client(), keyword()) :: response()
   def top_active(client, opts \\ []) do
-    Request.get(client, "/openapi/market-data/screener/top-active",
+    Request.get(client, "/market-data/screeners/top-actives/list",
       category: opts[:category] || "US_STOCK",
       rank_type: opts[:rank_type],
       sort_by: opts[:sort_by],
@@ -68,7 +68,7 @@ defmodule ExWebull.MarketData.Screener do
   end
 
   @doc """
-  High dividend stocks (`GET /openapi/market-data/screener/high-dividend`).
+  High dividend stocks (`GET /market-data/screeners/high-dividend-ranks/list`).
 
   ## Options
 
@@ -77,7 +77,7 @@ defmodule ExWebull.MarketData.Screener do
   """
   @spec high_dividend(client(), keyword()) :: response()
   def high_dividend(client, opts \\ []) do
-    Request.get(client, "/openapi/market-data/screener/high-dividend",
+    Request.get(client, "/market-data/screeners/high-dividend-ranks/list",
       category: opts[:category] || "US_STOCK",
       sort_by: opts[:sort_by],
       direction: opts[:direction],
@@ -87,7 +87,7 @@ defmodule ExWebull.MarketData.Screener do
   end
 
   @doc """
-  52-week highs and lows (`GET /openapi/market-data/screener/52whl`).
+  52-week highs and lows (`GET /market-data/screeners/week52-high-low/list`).
 
   ## Options
 
@@ -97,7 +97,7 @@ defmodule ExWebull.MarketData.Screener do
   """
   @spec week_52_high_low(client(), keyword()) :: response()
   def week_52_high_low(client, opts \\ []) do
-    Request.get(client, "/openapi/market-data/screener/52whl",
+    Request.get(client, "/market-data/screeners/week52-high-low/list",
       category: opts[:category] || "US_STOCK",
       rank_type: opts[:rank_type],
       sort_by: opts[:sort_by],
@@ -108,7 +108,7 @@ defmodule ExWebull.MarketData.Screener do
   end
 
   @doc """
-  Sector overview (`GET /openapi/market-data/screener/market-sectors`).
+  Sector overview (`GET /market-data/screeners/market-sectors/list`).
 
   ## Options
 
@@ -118,7 +118,7 @@ defmodule ExWebull.MarketData.Screener do
   """
   @spec market_sectors(client(), keyword()) :: response()
   def market_sectors(client, opts \\ []) do
-    Request.get(client, "/openapi/market-data/screener/market-sectors",
+    Request.get(client, "/market-data/screeners/market-sectors/list",
       category: opts[:category] || "US_STOCK",
       agg_type: opts[:agg_type],
       period: opts[:period],
@@ -130,7 +130,7 @@ defmodule ExWebull.MarketData.Screener do
 
   @doc """
   Stocks within a sector
-  (`GET /openapi/market-data/screener/market-sectors-detail`).
+  (`GET /market-data/screeners/market-sectors/get`).
 
   ## Options
 
@@ -140,7 +140,7 @@ defmodule ExWebull.MarketData.Screener do
   """
   @spec market_sector_detail(client(), String.t(), keyword()) :: response()
   def market_sector_detail(client, sector_id, opts \\ []) do
-    Request.get(client, "/openapi/market-data/screener/market-sectors-detail",
+    Request.get(client, "/market-data/screeners/market-sectors/get",
       sector_id: sector_id,
       category: opts[:category] || "US_STOCK",
       period: opts[:period],
