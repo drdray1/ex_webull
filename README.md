@@ -6,21 +6,28 @@ Covers the current (`x-version: v3`) API surface:
 
 - **Trading** — unified order placement, preview, replace, cancel, and
   batch place across equities, options, futures, crypto, and event
-  contracts; order history, open orders, order detail, and the
-  settlement activity ledger.
+  contracts; order history, open orders, order detail, the settlement
+  activity ledger, and ACATS/crypto transfer activities.
 - **Accounts** — account list, balances, and positions with cost
   basis and option legs.
 - **Instruments** — stock, option contract, futures, crypto, and event
   contract reference data, plus company profiles and analyst coverage.
 - **Market data** — snapshots, quotes, ticks, bars, and footprint for
-  every asset class; NOII, screeners, watchlists, and news summaries.
+  every asset class; NOII, screeners, watchlists, and news (keyword
+  search, stock news, article detail, and summaries).
 - **Fundamentals** — financial statements, indicators, calendars,
-  filings, capital flow, and fund data.
+  filings, capital flow, and fund data, plus institutional and insider
+  activity and the economic calendar.
+- **Community** — community posts and comments, hot-ticker rankings,
+  and the signed-in user's own post list.
 - **Streaming** — MQTT market data with protobuf decoding, and gRPC
-  trade events with JSON-decoded payloads.
+  trade and position events with JSON-decoded payloads.
 
-All signed requests use Webull's HMAC-SHA1 scheme, verified against the
-reference vectors in the signature docs.
+All signed requests use Webull's HMAC-SHA256 scheme by default — the
+legacy HMAC-SHA1 scheme stays available through the `:signature_algorithm`
+client option. The SHA256 scheme is verified against the worked example
+in the signature docs; the legacy scheme against the Python-SDK
+reference vectors.
 
 ## Installation
 
@@ -148,6 +155,11 @@ end
 {:ok, activities} =
   ExWebull.Trading.activities(trade, "ACC-1", activity_types: "TRADE")
 
+# ACATS / crypto transfer records, newest first; one record per
+# physical transfer, grouped by "acats_associated_number" for ACATS
+{:ok, transfers} =
+  ExWebull.Trading.transfer_activities(trade, account_id: "ACC-1", direction: "INCOMING")
+
 # Static contract data for enrichment
 {:ok, contracts} =
   ExWebull.Instruments.options(trade, option_symbol: "AAPL260619C00180000")
@@ -190,6 +202,7 @@ alias ExWebull.MarketData
 {:ok, greek} = MarketData.Option.snapshot(md, "AAPL260619C00180000")
 {:ok, top}   = MarketData.Screener.top_active(md, rank_type: "TURNOVER")
 {:ok, fin}   = ExWebull.Fundamentals.Financial.income(md, "AAPL", type: "ANNUAL")
+{:ok, hot}   = ExWebull.Community.stock_rankings(md)
 ```
 
 The bars endpoints look back at most 1,825 days for daily timespans
@@ -229,7 +242,7 @@ event contracts, plus `notice` and `echo`. Each app key allows 5
 concurrent connections, and subscriptions are not restored automatically
 after a reconnect.
 
-### Trade events (gRPC)
+### Trade events (gRPC or SSE)
 
 ```elixir
 {:ok, ev} =
@@ -243,6 +256,34 @@ receive do
 end
 ```
 
+Pass `subscribe_type: :position` (or `2`) to subscribe to event
+contract position settlement events (`eventType: 1028` frames) instead
+of order events. One app key can hold only one active subscription at
+a time, across the gRPC and SSE transports: a new subscribe request is
+rejected while one is active — stop the connection, then re-subscribe.
+Trade and position events are also available over Server-Sent Events
+(`POST https://events-api.webull.com/subscribe/sse`) instead of gRPC.
+`ExWebull.TradeEvents.SSE` exposes the same client API and delivers
+the same `{:webull_trade_event, %ExWebull.TradeEvents.Event{}}`
+messages; `subscribeType: 2` selects position events. Pick a transport
+up front with `ExWebull.TradeEvents.start_link/1` — the `:transport`
+option or `:events_transport` config selects `:grpc` (the default) or
+`:sse`:
+
+```elixir
+{:ok, ev} =
+  ExWebull.TradeEvents.start_link(
+    app_key: "ak", app_secret: "sk",
+    accounts: ["ACC-1"], subscribers: [self()],
+    transport: :sse
+  )
+```
+
+One active subscription per app key is allowed across both transports
+combined. As with the gRPC channel, reconnecting is the caller's
+job: when the SSE stream closes the process exits normally and a
+supervisor restarts it.
+
 ## Configuration
 
 ```elixir
@@ -255,9 +296,17 @@ config :ex_webull, :config,
   mqtt_port: 1883,
   trade_events_host: "events-api.webull.com",
   trade_events_port: 443,
+  trade_events_sse_url: "https://events-api.webull.com/subscribe/sse",
+  events_transport: :grpc,
   region: "US",
+  signature_algorithm: "HMAC-SHA256",
   timeout: 30_000
 ```
+
+`signature_algorithm` selects the request signing scheme for every
+client: `"HMAC-SHA256"` (the default) or the legacy `"HMAC-SHA1"`. A
+per-client `:signature_algorithm` option passed to `ExWebull.Client.new/3`
+wins over this default.
 
 `timeout` is the per-request receive timeout in milliseconds (default
 30_000); a per-client `:receive_timeout` option still wins. The client
@@ -297,7 +346,7 @@ transports covering connect, stream consumption, error frames, and
 teardown. Neither transport is exercised against live Webull servers.
 
 `mix test --cover` enforces a minimum of 86%; the suite currently runs
-at 96.3%.
+at 96.2%.
 
 ## License
 

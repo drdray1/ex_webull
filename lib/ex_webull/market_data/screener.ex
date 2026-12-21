@@ -150,4 +150,56 @@ defmodule ExWebull.MarketData.Screener do
       page_size: opts[:page_size]
     )
   end
+
+  @doc """
+  Stocks with unusual trading activity
+  (`GET /market-data/screeners/unusual-activities/list`).
+
+  Raises `KeyError` when the required `:type` option is missing.
+
+  ## Options
+
+    - `:type` (required) — the ranking: `"MOST_ACTIVE"`,
+      `"TOP_GAINERS"`, or `"TOP_LOSERS"`.
+    - `:market_cap` — `"LARGE_CAP"`, `"MID_CAP"`, `"SMALL_CAP"`, or
+      `"MICRO_CAP"`.
+    - `:price` — `"UNDER_1"`, `"1_TO_5"`, `"5_TO_20"`, `"20_TO_100"`, or
+      `"OVER_100"`.
+    - `:volume` — `"OVER_100K"`, `"100K_TO_500K"`, `"500K_TO_1M"`,
+      `"1M_TO_5M"`, or `"OVER_5M"`.
+    - `:size` — result count, default 20.
+  """
+  @spec unusual_activities(client(), keyword()) :: response()
+  def unusual_activities(client, opts \\ []) do
+    Request.get(client, "/market-data/screeners/unusual-activities/list",
+      type: Keyword.fetch!(opts, :type),
+      market_cap: opts[:market_cap],
+      price: opts[:price],
+      volume: opts[:volume],
+      size: opts[:size]
+    )
+  end
+
+  @doc """
+  Fear-and-greed index for a market
+  (`GET /market-data/screeners/fear-greed-indexes/get`).
+
+  Raises `KeyError` when the required `:market_type` option is missing.
+
+  ## Options
+
+    - `:market_type` (required) — `"US_STOCK"`, `"US_STOCK_OPTIONS"`,
+      `"US_FUTURES"`, or `"FUNDAMENTAL_STOCK"`.
+    - `:start_time` / `:end_time` — UTC bound of the query window in
+      `"YYYY-MM-DDTHH:MM:SSZ"` form, e.g. `"2026-01-01T00:00:00Z"`.
+      Passed through as given; format them yourself.
+  """
+  @spec fear_greed_index(client(), keyword()) :: response()
+  def fear_greed_index(client, opts \\ []) do
+    Request.get(client, "/market-data/screeners/fear-greed-indexes/get",
+      market_type: Keyword.fetch!(opts, :market_type),
+      start_time: opts[:start_time],
+      end_time: opts[:end_time]
+    )
+  end
 end

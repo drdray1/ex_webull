@@ -53,6 +53,41 @@ defmodule ExWebull.TradeEvents.ConnectionStartTest do
   # connection stays up for the duration of the test.
   defp open_stream, do: Stream.map([1], fn _ -> Process.sleep(:infinity) end)
 
+  # Wraps `frames` in a gate: the consumer blocks before yielding
+  # anything until the test process sends `:release_gated_stream`, and
+  # announces the block via `{:gated_stream_ready, consumer_pid}`.
+  #
+  # Without the gate, a one-frame stream can be exhausted (and the
+  # connection stopped) before the test gets a chance to
+  # `Process.monitor/1` it; a monitor set after the process is already
+  # dead reports `:noproc` instead of the real shutdown reason, which
+  # made the `assert_receive {:DOWN, ..., :normal}` assertions flaky.
+  # With the gate the connection provably cannot exit until the test
+  # has monitored it and released the stream. `test_pid` defaults to the
+  # caller so streams built in the test process need no argument; build
+  # it inside a stub when the stub runs in the connection GenServer.
+  defp gated_stream(frames, test_pid \\ self()) do
+    Stream.resource(
+      fn -> :gate end,
+      fn
+        :gate ->
+          send(test_pid, {:gated_stream_ready, self()})
+
+          receive do
+            :release_gated_stream -> :ok
+          after
+            5_000 -> :ok
+          end
+
+          {frames, :exhausted}
+
+        :exhausted ->
+          {:halt, nil}
+      end,
+      fn _ -> :ok end
+    )
+  end
+
   defp start(opts \\ []) do
     Connection.start_link(
       Keyword.merge(
@@ -63,16 +98,22 @@ defmodule ExWebull.TradeEvents.ConnectionStartTest do
   end
 
   test "start_link/1 opens the stream and fans out each frame" do
-    mock_stream([{:ok, response(~s({"orderId":"ORD-1"}))}])
+    mock_stream(gated_stream([{:ok, response(~s({"orderId":"ORD-1"}))}]))
 
     {:ok, conn} = start()
+
+    # Wait until the consumer is blocked on the gate and monitor the
+    # connection before releasing the stream, so the DOWN below always
+    # carries the real shutdown reason (:normal) instead of :noproc.
+    assert_receive {:gated_stream_ready, consumer}
+    ref = Process.monitor(conn)
+    send(consumer, :release_gated_stream)
 
     assert_receive {:webull_trade_event,
                     %Event{event_type: :SubscribeSuccess, payload: %{"orderId" => "ORD-1"}}}
 
     # The consumer signals normal closure once the stream is exhausted,
     # which stops the connection.
-    ref = Process.monitor(conn)
     assert_receive {:DOWN, ^ref, :process, ^conn, :normal}, 1_000
   end
 
@@ -103,6 +144,57 @@ defmodule ExWebull.TradeEvents.ConnectionStartTest do
     assert metadata["x-app-key"] == "ak"
     assert metadata["x-signature"] != ""
     assert metadata["x-signature-algorithm"] == "HMAC-SHA1"
+  end
+
+  test "start_link/1 subscribes to trade events by default" do
+    test = self()
+
+    stub(Transport, :grpc_connect, fn _target, _opts -> {:ok, @channel} end)
+    stub(Transport, :grpc_disconnect, fn @channel -> {:ok, @channel} end)
+
+    stub(Transport, :events_subscribe, fn @channel, req, _opts ->
+      send(test, {:request, req})
+      {:ok, []}
+    end)
+
+    {:ok, _conn} = start()
+
+    assert_receive {:request, req}
+    assert req.subscribeType == 1
+  end
+
+  test "start_link/1 subscribes to position events with :position or 2" do
+    test = self()
+
+    stub(Transport, :grpc_connect, fn _target, _opts -> {:ok, @channel} end)
+    stub(Transport, :grpc_disconnect, fn @channel -> {:ok, @channel} end)
+
+    stub(Transport, :events_subscribe, fn @channel, req, _opts ->
+      send(test, {:request, req})
+      {:ok, []}
+    end)
+
+    {:ok, _conn} = start(subscribe_type: :position)
+
+    assert_receive {:request, req}
+    assert req.subscribeType == 2
+
+    {:ok, _conn} = start(subscribe_type: 2)
+
+    assert_receive {:request, req}
+    assert req.subscribeType == 2
+  end
+
+  # The moduledoc explains why this suite is global-Mimic/`async: false`;
+  # this particular test would not even need the stubs (the invalid type
+  # stops `init/1` before the stream opens), but the global setup still
+  # applies file-wide.
+  test "start_link/1 rejects an unknown :subscribe_type" do
+    stub(Transport, :grpc_connect, fn _target, _opts -> {:ok, @channel} end)
+    stub(Transport, :grpc_disconnect, fn @channel -> {:ok, @channel} end)
+    stub(Transport, :events_subscribe, fn @channel, _req, _opts -> {:ok, []} end)
+
+    assert {:error, {:invalid_subscribe_type, :bogus}} = start(subscribe_type: :bogus)
   end
 
   test "start_link/1 honours host and port overrides" do
@@ -137,12 +229,14 @@ defmodule ExWebull.TradeEvents.ConnectionStartTest do
   end
 
   test "an error frame closes the stream" do
-    mock_stream([{:error, :stream_reset}])
+    mock_stream(gated_stream([{:error, :stream_reset}]))
 
     log =
       capture_log(fn ->
         {:ok, conn} = start()
+        assert_receive {:gated_stream_ready, consumer}
         ref = Process.monitor(conn)
+        send(consumer, :release_gated_stream)
         assert_receive {:DOWN, ^ref, :process, ^conn, :normal}, 1_000
       end)
 
@@ -153,14 +247,20 @@ defmodule ExWebull.TradeEvents.ConnectionStartTest do
     stub(Transport, :grpc_connect, fn _target, _opts -> {:ok, @channel} end)
     stub(Transport, :grpc_disconnect, fn @channel -> {:ok, @channel} end)
 
+    test_pid = self()
+
     stub(Transport, :events_subscribe, fn @channel, _req, _opts ->
-      {:ok, Stream.map([1], fn _ -> throw(:boom) end)}
+      # The stub body runs inside the connection GenServer, so the test
+      # pid is captured here rather than evaluated via `self()` there.
+      {:ok, Stream.map(gated_stream([1], test_pid), fn _ -> throw(:boom) end)}
     end)
 
     log =
       capture_log(fn ->
         {:ok, conn} = start()
+        assert_receive {:gated_stream_ready, consumer}
         ref = Process.monitor(conn)
+        send(consumer, :release_gated_stream)
         assert_receive {:DOWN, ^ref, :process, ^conn, :normal}, 1_000
       end)
 
