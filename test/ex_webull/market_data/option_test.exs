@@ -72,10 +72,29 @@ defmodule ExWebull.MarketData.OptionTest do
       assert q["category"] == "US_OPTION"
       refute Map.has_key?(q, "count")
       refute Map.has_key?(q, "real_time_required")
+      refute Map.has_key?(q, "start_time")
+      refute Map.has_key?(q, "end_time")
       Req.Test.json(conn, %{})
     end)
 
     assert {:ok, _} = Option.bars(client, @call, "D")
+  end
+
+  test "bars/4 forwards start_time and end_time when provided", %{stub: stub, client: client} do
+    Req.Test.expect(stub, fn conn ->
+      assert conn.request_path == "/market-data/options/bars/list"
+      q = query(conn)
+      assert q["start_time"] == "1767225600000"
+      assert q["end_time"] == "1767312000000"
+      refute Map.has_key?(q, "count")
+      Req.Test.json(conn, %{"result" => []})
+    end)
+
+    assert {:ok, %{"result" => []}} =
+             Option.bars(client, @call, "D",
+               start_time: 1_767_225_600_000,
+               end_time: 1_767_312_000_000
+             )
   end
 
   test "every function applies US_OPTION defaults when opts are omitted", %{
