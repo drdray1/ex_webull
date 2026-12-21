@@ -104,4 +104,87 @@ defmodule ExWebull.MarketData.ScreenerTest do
       assert {:ok, _} = call.()
     end
   end
+
+  test "unusual_activities/2 hits its path and forwards type and market_cap", %{
+    stub: stub,
+    client: client
+  } do
+    Req.Test.expect(stub, fn conn ->
+      assert conn.request_path == "/market-data/screeners/unusual-activities/list"
+      q = query(conn)
+      assert q["type"] == "MOST_ACTIVE"
+      assert q["market_cap"] == "LARGE_CAP"
+      refute Map.has_key?(q, "price")
+      refute Map.has_key?(q, "volume")
+      refute Map.has_key?(q, "size")
+      Req.Test.json(conn, [])
+    end)
+
+    assert {:ok, _} =
+             Screener.unusual_activities(client, type: "MOST_ACTIVE", market_cap: "LARGE_CAP")
+  end
+
+  test "unusual_activities/2 forwards price, volume, and size", %{stub: stub, client: client} do
+    Req.Test.expect(stub, fn conn ->
+      q = query(conn)
+      assert q["type"] == "TOP_GAINERS"
+      assert q["price"] == "UNDER_1"
+      assert q["volume"] == "OVER_5M"
+      assert q["size"] == "100"
+      Req.Test.json(conn, [])
+    end)
+
+    Screener.unusual_activities(client,
+      type: "TOP_GAINERS",
+      price: "UNDER_1",
+      volume: "OVER_5M",
+      size: 100
+    )
+  end
+
+  test "unusual_activities/2 raises when the required :type is missing", %{client: client} do
+    assert_raise KeyError, fn -> Screener.unusual_activities(client) end
+  end
+
+  test "fear_greed_index/2 hits its path and passes through the time range", %{
+    stub: stub,
+    client: client
+  } do
+    Req.Test.expect(stub, fn conn ->
+      assert conn.request_path == "/market-data/screeners/fear-greed-indexes/get"
+      q = query(conn)
+      assert q["market_type"] == "US_STOCK"
+      assert q["start_time"] == "2026-01-01T00:00:00Z"
+      assert q["end_time"] == "2026-02-01T00:00:00Z"
+      Req.Test.json(conn, [])
+    end)
+
+    assert {:ok, _} =
+             Screener.fear_greed_index(client,
+               market_type: "US_STOCK",
+               start_time: "2026-01-01T00:00:00Z",
+               end_time: "2026-02-01T00:00:00Z"
+             )
+  end
+
+  test "fear_greed_index/2 omits the optional time range when not given", %{
+    stub: stub,
+    client: client
+  } do
+    Req.Test.expect(stub, fn conn ->
+      q = query(conn)
+      assert q["market_type"] == "FUNDAMENTAL_STOCK"
+      refute Map.has_key?(q, "start_time")
+      refute Map.has_key?(q, "end_time")
+      Req.Test.json(conn, [])
+    end)
+
+    Screener.fear_greed_index(client, market_type: "FUNDAMENTAL_STOCK")
+  end
+
+  test "fear_greed_index/2 raises when the required :market_type is missing", %{
+    client: client
+  } do
+    assert_raise KeyError, fn -> Screener.fear_greed_index(client) end
+  end
 end
