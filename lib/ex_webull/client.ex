@@ -116,6 +116,22 @@ defmodule ExWebull.Client do
     {config(:trade_events_host, "events-api.webull.com"), config(:trade_events_port, 443)}
   end
 
+  @doc """
+  Returns the FIX endpoint `{host, port}` from application config.
+
+  Webull supplies the FIX host, port, and credentials when a session is
+  activated (see the [FIX FAQ](https://developer.webull.com/apis/docs/fix/faq)),
+  so there is no published default. Set them with:
+
+      config :ex_webull, :config, fix_host: "...", fix_port: ...
+
+  or pass `:host` / `:port` to `ExWebull.FIX.Session.start_link/1`.
+  """
+  @spec fix_endpoint() :: {String.t() | nil, non_neg_integer() | nil}
+  def fix_endpoint do
+    {config(:fix_host, nil), config(:fix_port, nil)}
+  end
+
   @doc "Returns the default region id (`\"US\"`)."
   @spec region() :: String.t()
   def region, do: config(:region, "US")
