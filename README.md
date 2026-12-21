@@ -18,6 +18,8 @@ Covers the current (`x-version: v3`) API surface:
 - **Fundamentals** — financial statements, indicators, calendars,
   filings, capital flow, and fund data, plus institutional and insider
   activity and the economic calendar.
+- **Community** — community posts and comments, hot-ticker rankings,
+  and the signed-in user's own post list.
 - **Streaming** — MQTT market data with protobuf decoding, and gRPC
   trade events with JSON-decoded payloads.
 
@@ -179,6 +181,7 @@ alias ExWebull.MarketData
 {:ok, greek} = MarketData.Option.snapshot(md, "AAPL260619C00180000")
 {:ok, top}   = MarketData.Screener.top_active(md, rank_type: "TURNOVER")
 {:ok, fin}   = ExWebull.Fundamentals.Financial.income(md, "AAPL", type: "ANNUAL")
+{:ok, hot}   = ExWebull.Community.stock_rankings(md)
 ```
 
 The bars endpoints look back at most 1,825 days for daily timespans
