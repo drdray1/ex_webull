@@ -26,8 +26,9 @@ defmodule ExWebull do
   | Market data | `ExWebull.MarketData.Stock`, `.Option`, `.Futures`, `.Crypto`, `.Event` |
   | Ranked lists and watchlists | `ExWebull.MarketData.Screener`, `.Watchlist` |
   | Streaming subscriptions | `ExWebull.MarketData.Streaming`, `ExWebull.Mqtt.Connection` |
-  | Fundamentals | `ExWebull.Fundamentals.Stock`, `.Financial`, `.Fund` |
+  | Fundamentals | `ExWebull.Fundamentals.Stock`, `.Financial`, `.Fund`, `.Institutional` |
   | News | `ExWebull.News` |
+  | Community | `ExWebull.Community` |
   | Auth | `ExWebull.Token`, `ExWebull.OAuth`, `ExWebull.Auth` |
   | Trade events | `ExWebull.TradeEvents.Connection` |
 

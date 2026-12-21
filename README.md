@@ -6,21 +6,28 @@ Covers the current (`x-version: v3`) API surface:
 
 - **Trading** — unified order placement, preview, replace, cancel, and
   batch place across equities, options, futures, crypto, and event
-  contracts; order history, open orders, order detail, and the
-  settlement activity ledger.
+  contracts; order history, open orders, order detail, the settlement
+  activity ledger, and ACATS/crypto transfer activities.
 - **Accounts** — account list, balances, and positions with cost
   basis and option legs.
 - **Instruments** — stock, option contract, futures, crypto, and event
   contract reference data, plus company profiles and analyst coverage.
 - **Market data** — snapshots, quotes, ticks, bars, and footprint for
-  every asset class; NOII, screeners, watchlists, and news summaries.
+  every asset class; NOII, screeners, watchlists, and news (keyword
+  search, stock news, article detail, and summaries).
 - **Fundamentals** — financial statements, indicators, calendars,
-  filings, capital flow, and fund data.
+  filings, capital flow, and fund data, plus institutional and insider
+  activity and the economic calendar.
+- **Community** — community posts and comments, hot-ticker rankings,
+  and the signed-in user's own post list.
 - **Streaming** — MQTT market data with protobuf decoding, and gRPC
   trade and position events with JSON-decoded payloads.
 
-All signed requests use Webull's HMAC-SHA1 scheme, verified against the
-reference vectors in the signature docs.
+All signed requests use Webull's HMAC-SHA256 scheme by default — the
+legacy HMAC-SHA1 scheme stays available through the `:signature_algorithm`
+client option. The SHA256 scheme is verified against the worked example
+in the signature docs; the legacy scheme against the Python-SDK
+reference vectors.
 
 ## Installation
 
@@ -147,6 +154,11 @@ end
 {:ok, activities} =
   ExWebull.Trading.activities(trade, "ACC-1", activity_types: "TRADE")
 
+# ACATS / crypto transfer records, newest first; one record per
+# physical transfer, grouped by "acats_associated_number" for ACATS
+{:ok, transfers} =
+  ExWebull.Trading.transfer_activities(trade, account_id: "ACC-1", direction: "INCOMING")
+
 # Static contract data for enrichment
 {:ok, contracts} =
   ExWebull.Instruments.options(trade, option_symbol: "AAPL260619C00180000")
@@ -169,6 +181,7 @@ alias ExWebull.MarketData
 {:ok, greek} = MarketData.Option.snapshot(md, "AAPL260619C00180000")
 {:ok, top}   = MarketData.Screener.top_active(md, rank_type: "TURNOVER")
 {:ok, fin}   = ExWebull.Fundamentals.Financial.income(md, "AAPL", type: "ANNUAL")
+{:ok, hot}   = ExWebull.Community.stock_rankings(md)
 ```
 
 The bars endpoints look back at most 1,825 days for daily timespans
@@ -240,8 +253,14 @@ config :ex_webull, :config,
   trade_events_host: "events-api.webull.com",
   trade_events_port: 443,
   region: "US",
+  signature_algorithm: "HMAC-SHA256",
   timeout: 30_000
 ```
+
+`signature_algorithm` selects the request signing scheme for every
+client: `"HMAC-SHA256"` (the default) or the legacy `"HMAC-SHA1"`. A
+per-client `:signature_algorithm` option passed to `ExWebull.Client.new/3`
+wins over this default.
 
 `timeout` is the per-request receive timeout in milliseconds (default
 30_000); a per-client `:receive_timeout` option still wins. The client
@@ -277,7 +296,7 @@ transports covering connect, stream consumption, error frames, and
 teardown. Neither transport is exercised against live Webull servers.
 
 `mix test --cover` enforces a minimum of 86%; the suite currently runs
-at 96%.
+at 96.2%.
 
 ## License
 

@@ -97,12 +97,14 @@ defmodule ExWebull.MixProject do
           ExWebull.MarketData.Event,
           ExWebull.MarketData.Screener,
           ExWebull.MarketData.Watchlist,
-          ExWebull.News
+          ExWebull.News,
+          ExWebull.Community
         ],
         Fundamentals: [
           ExWebull.Fundamentals.Stock,
           ExWebull.Fundamentals.Financial,
-          ExWebull.Fundamentals.Fund
+          ExWebull.Fundamentals.Fund,
+          ExWebull.Fundamentals.Institutional
         ],
         "Streaming (MQTT)": [
           ExWebull.MarketData.Streaming,

@@ -1,7 +1,7 @@
 defmodule ExWebull.Instruments do
   @moduledoc """
-  Static instrument reference data — `/trading/instruments/*` and
-  `/market-data/fundamentals/*`.
+  Static instrument reference data — `/trading/instruments/*`,
+  `/market-data/instruments/*`, and `/market-data/fundamentals/*`.
 
   Contract and security definitions for every asset class, plus company
   profiles and analyst coverage. Live prices live under
@@ -442,6 +442,111 @@ defmodule ExWebull.Instruments do
       last_instrument_id: opts[:last_instrument_id]
     )
   end
+
+  @doc """
+  Structured targets referenced by event contracts
+  (`GET /market-data/instruments/event-contracts/structured-targets/list`).
+
+  A structured target is a real-world entity that event contracts
+  reference — a sports team, a player, and so on. Every row of the
+  response carries:
+
+    - `structured_target_id` — unique identifier (UUID), e.g.
+      `"446902de-3e39-4562-b546-250a07f6d275"`.
+    - `name` — name of the target, e.g. `"Providence"`.
+    - `team_name` — team name, e.g. `"Friars"`.
+    - `type` — type of the target, e.g. `"basketball_team"`.
+    - `abbreviation` — abbreviation of the target, e.g. `"PROV"`.
+
+  The response is `%{"data" => targets, "pagination_key" => key}`.
+  Send the key back as `:pagination_key` to fetch the next page; when
+  the response omits `pagination_key` you are on the last page.
+
+  ## Options
+
+    - `:structured_target_ids` — structured target IDs: one ID or a
+      list of up to 100, joined with commas before sending. IDs that
+      do not exist are ignored. May also be given positionally as the
+      second argument, like the other functions in this module.
+    - `:type` — type of the structured target, e.g.
+      `"basketball_team"`; when omitted the API returns all types.
+    - `:pagination_key` — cursor from the previous response; omit on
+      the first page.
+
+  The upstream OpenAPI definition marks all three query parameters
+  optional, but this client requires at least one selector —
+  `:structured_target_ids` or `:type` — because the endpoint exists to
+  look up the targets a set of event contracts references, and a call
+  with neither would page through every target Webull knows. A call
+  with neither raises `ArgumentError`.
+  """
+  @spec event_structured_targets(
+          client(),
+          String.t() | [String.t()] | keyword(),
+          keyword()
+        ) :: response()
+  def event_structured_targets(client, structured_target_ids_or_opts \\ [], opts \\ [])
+
+  # The required ids may be given positionally — like the other
+  # functions in this module — as a single id, a list of ids, or a
+  # keyword list of options. A binary or a non-keyword list fills
+  # :structured_target_ids (empty values count as absent later, in
+  # fetch_structured_targets/2); a keyword list is merged, with the
+  # explicit third argument winning.
+  def event_structured_targets(client, structured_target_ids, opts)
+      when is_binary(structured_target_ids) do
+    fetch_structured_targets(
+      client,
+      Keyword.put(opts, :structured_target_ids, structured_target_ids)
+    )
+  end
+
+  def event_structured_targets(client, structured_target_ids, opts)
+      when is_list(structured_target_ids) do
+    if Keyword.keyword?(structured_target_ids) do
+      fetch_structured_targets(client, Keyword.merge(structured_target_ids, opts))
+    else
+      fetch_structured_targets(
+        client,
+        Keyword.put(opts, :structured_target_ids, structured_target_ids)
+      )
+    end
+  end
+
+  def event_structured_targets(client, _structured_target_ids, opts) do
+    fetch_structured_targets(client, opts)
+  end
+
+  defp fetch_structured_targets(client, opts) do
+    ids = opts[:structured_target_ids]
+    type = opts[:type]
+
+    if blank_param?(ids) && blank_param?(type) do
+      raise ArgumentError, ":structured_target_ids or :type is required"
+    end
+
+    Request.get(client, "/market-data/instruments/event-contracts/structured-targets/list",
+      structured_target_ids: if(blank_param?(ids), do: nil, else: Request.symbols(ids)),
+      type: if(blank_param?(type), do: nil, else: type),
+      pagination_key: opts[:pagination_key]
+    )
+  end
+
+  @doc "Alias for `event_structured_targets/2`."
+  @spec structured_targets(client(), String.t() | [String.t()] | keyword(), keyword()) ::
+          response()
+  def structured_targets(client, structured_target_ids_or_opts \\ [], opts \\ []) do
+    event_structured_targets(client, structured_target_ids_or_opts, opts)
+  end
+
+  # `nil`, `""`, and `[]` all mean "not given" for the optional
+  # structured-target selectors; normalising them to `nil` lets
+  # `Request.get/3` drop the parameter instead of sending an empty
+  # value.
+  defp blank_param?(nil), do: true
+  defp blank_param?(""), do: true
+  defp blank_param?([]), do: true
+  defp blank_param?(_), do: false
 
   # ---- Company and analyst coverage ---------------------------------------
 

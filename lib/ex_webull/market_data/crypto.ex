@@ -31,6 +31,8 @@ defmodule ExWebull.MarketData.Crypto do
 
     - `:count` — default 200, range 1–1200.
     - `:real_time_required` — include the in-progress bar.
+    - `:start_time` / `:end_time` — epoch milliseconds bounding the
+      returned bars; omitted when not given.
   """
   @spec bars(client(), String.t() | [String.t()], String.t(), keyword()) :: response()
   def bars(client, symbols, timespan, opts \\ []) do
@@ -39,7 +41,9 @@ defmodule ExWebull.MarketData.Crypto do
       category: opts[:category] || "US_CRYPTO",
       timespan: timespan,
       count: opts[:count],
-      real_time_required: opts[:real_time_required]
+      real_time_required: opts[:real_time_required],
+      start_time: opts[:start_time],
+      end_time: opts[:end_time]
     )
   end
 end
