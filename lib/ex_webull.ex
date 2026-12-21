@@ -28,6 +28,7 @@ defmodule ExWebull do
   | Streaming subscriptions | `ExWebull.MarketData.Streaming`, `ExWebull.Mqtt.Connection` |
   | Fundamentals | `ExWebull.Fundamentals.Stock`, `.Financial`, `.Fund` |
   | News | `ExWebull.News` |
+  | Community | `ExWebull.Community` |
   | Auth | `ExWebull.Token`, `ExWebull.OAuth`, `ExWebull.Auth` |
   | Trade events | `ExWebull.TradeEvents.Connection` |
 

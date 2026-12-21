@@ -97,7 +97,8 @@ defmodule ExWebull.MixProject do
           ExWebull.MarketData.Event,
           ExWebull.MarketData.Screener,
           ExWebull.MarketData.Watchlist,
-          ExWebull.News
+          ExWebull.News,
+          ExWebull.Community
         ],
         Fundamentals: [
           ExWebull.Fundamentals.Stock,
