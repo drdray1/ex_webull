@@ -1,9 +1,21 @@
 defmodule ExWebull.Auth do
   @moduledoc """
-  Req plugin for Webull OpenAPI HMAC-SHA1 authentication.
+  Req plugin for Webull OpenAPI request signing.
 
   Automatically generates and attaches authentication headers to each
   request as required by the Webull OpenAPI.
+
+  ## Signature schemes
+
+  Two schemes are supported, selectable through the `:signature_algorithm`
+  client option or the app config (see `ExWebull.Client.new/3`):
+
+    - `"HMAC-SHA256"` — the default and the recommended scheme. The body
+      hash is uppercase SHA256 and the signature is
+      `base64(HMAC-SHA256(...))`.
+    - `"HMAC-SHA1"` — the legacy scheme, still accepted by Webull for
+      existing integrations. The body hash is uppercase MD5 and the
+      signature is `base64(HMAC-SHA1(...))`.
 
   ## Headers
 
@@ -11,32 +23,38 @@ defmodule ExWebull.Auth do
 
     - `x-app-key` — app key
     - `x-timestamp` — ISO-8601 UTC timestamp (`YYYY-MM-DDTHH:MM:SSZ`)
-    - `x-signature-algorithm` — `HMAC-SHA1`
+    - `x-signature-algorithm` — `HMAC-SHA256` or `HMAC-SHA1`
     - `x-signature-version` — `1.0`
-    - `x-signature-nonce` — unique random UUID
-    - `x-signature` — base64-encoded HMAC-SHA1 signature
+    - `x-signature-nonce` — fresh random string per request
+    - `x-signature` — base64-encoded signature
 
   `x-version` and `x-access-token` are also required by the API but do
   **not** participate in the signature; `ExWebull.Client` sets them.
 
   ## Signature algorithm
 
+  Both schemes share the same canonical signing string; only the body
+  hash and the HMAC digest differ:
+
   1. Collect sign params: lowercased `x-app-key`, `x-timestamp`,
      `x-signature-version`, `x-signature-algorithm`, `x-signature-nonce`,
      and `host`. Merge in query params (lowercased keys).
-  2. Sort keys ascending. Build `k=v` pairs joined by `&` using the raw
-     (unencoded) string values. If a query-param key collides with a
-     sign-header key, the existing value is joined with the new via `&`.
-  3. If a request body is present, compute
-     `body_md5 = upper(hex(md5(compact_json_body)))`.
-  4. Build `sign_string = uri + "&" + sorted_pairs + "&" + body_md5`
-     (body segment omitted when there is no body).
-  5. URL-encode the entire sign string (RFC 3986 strict — everything
-     except `A-Za-z0-9-._~` is percent-encoded, and `/` is also encoded).
-  6. `signature = base64(HMAC-SHA1(app_secret <> "&", encoded_sign_string))`.
+  2. Sort keys ascending. Build `str1` from `k=v` pairs joined by `&`
+     using the raw (unencoded) string values. If a query-param key
+     collides with a sign-header key, the existing value is joined with
+     the new via `&`.
+  3. If a request body is present, compute `str2` as the uppercase hex
+     hash of the raw body — SHA256 under `"HMAC-SHA256"`, MD5 under
+     `"HMAC-SHA1"`. Omit `str2` entirely when the body is empty.
+  4. Build `str3 = path <> "&" <> str1 <> ("&" <> str2 if body)`.
+  5. URL-encode `str3` (RFC 3986 strict — everything except
+     `A-Za-z0-9-._~` is percent-encoded, and `/` is also encoded).
+  6. `signature = base64(HMAC(app_secret <> "&", encoded_string))` using
+     the scheme's digest (SHA256 or SHA1).
   """
 
-  @signature_algorithm "HMAC-SHA1"
+  @default_algorithm "HMAC-SHA256"
+  @legacy_algorithm "HMAC-SHA1"
   @signature_version "1.0"
 
   @sign_headers [
@@ -48,18 +66,68 @@ defmodule ExWebull.Auth do
   ]
 
   @doc """
-  Attaches HMAC-SHA1 authentication to a Req request.
+  Attaches HMAC request signing to a Req request.
+
+  ## Options
+
+    - `:algorithm` — the signing scheme: `"HMAC-SHA256"` (default) or
+      `"HMAC-SHA1"` (legacy). Aliases like `:sha256` or `"hmac-sha1"`
+      are accepted; see `normalize_algorithm/1`.
   """
-  @spec attach(Req.Request.t(), String.t() | nil, String.t() | nil) :: Req.Request.t()
-  def attach(request, app_key, app_secret) do
+  @spec attach(Req.Request.t(), String.t() | nil, String.t() | nil, keyword()) :: Req.Request.t()
+  def attach(request, app_key, app_secret, opts \\ []) do
+    algorithm = normalize_algorithm(Keyword.get(opts, :algorithm, @default_algorithm))
+
     request
-    |> Req.Request.register_options([:webull_app_key, :webull_app_secret])
-    |> Req.Request.merge_options(webull_app_key: app_key, webull_app_secret: app_secret)
+    |> Req.Request.register_options([
+      :webull_app_key,
+      :webull_app_secret,
+      :webull_signature_algorithm
+    ])
+    |> Req.Request.merge_options(
+      webull_app_key: app_key,
+      webull_app_secret: app_secret,
+      webull_signature_algorithm: algorithm
+    )
     |> Req.Request.append_request_steps(webull_auth: &sign_request/1)
   end
 
+  @doc "Returns the default signing algorithm (`\"HMAC-SHA256\"`)."
+  @spec default_algorithm() :: String.t()
+  def default_algorithm, do: @default_algorithm
+
   @doc """
-  Computes the HMAC-SHA1 signature for given request components.
+  Normalises a signing-algorithm specifier to its canonical
+  `"HMAC-SHA256"` or `"HMAC-SHA1"` form.
+
+  Atoms and strings in any case are accepted, with `-`, `_`, or spaces
+  as separators, plus the short forms without the `HMAC` prefix
+  (`:sha256`, `"SHA1"`, ...). `nil` selects the default
+  (see `default_algorithm/0`). Raises `ArgumentError` for anything else.
+  """
+  @spec normalize_algorithm(String.t() | atom() | nil) :: String.t()
+  def normalize_algorithm(nil), do: @default_algorithm
+
+  def normalize_algorithm(algorithm) when is_binary(algorithm) or is_atom(algorithm) do
+    case algorithm
+         |> to_string()
+         |> String.upcase()
+         |> String.replace(~r/[^A-Z0-9]/, "") do
+      canonical when canonical in ~w(HMACSHA256 SHA256) ->
+        "HMAC-SHA256"
+
+      canonical when canonical in ~w(HMACSHA1 SHA1) ->
+        "HMAC-SHA1"
+
+      other ->
+        raise ArgumentError,
+              "unknown signing algorithm #{inspect(other)}, expected one of " <>
+                ~s("HMAC-SHA256", "HMAC-SHA1")
+    end
+  end
+
+  @doc """
+  Computes the signature for given request components.
 
   Exposed for testing and for gRPC/MQTT reuse.
 
@@ -68,14 +136,37 @@ defmodule ExWebull.Auth do
   `x-signature-version`, `x-signature-algorithm`, `x-signature-nonce`,
   `host`) and any query params. Body should be a JSON-serialized string
   or `nil`.
+
+  The signing scheme is taken from the `x-signature-algorithm` entry of
+  `sign_params`, falling back to the legacy `"HMAC-SHA1"` when absent.
+  Use `compute_signature/5` to select the scheme explicitly.
   """
   @spec compute_signature(map(), String.t(), String.t() | nil, String.t()) :: String.t()
   def compute_signature(sign_params, uri, body, app_secret) do
-    sign_string = build_sign_string(sign_params, uri, body)
+    algorithm = Map.get(sign_params, "x-signature-algorithm") || @legacy_algorithm
+    compute_signature(sign_params, uri, body, app_secret, algorithm)
+  end
+
+  @doc """
+  Same as `compute_signature/4`, but takes the signing scheme
+  explicitly: `"HMAC-SHA256"` or `"HMAC-SHA1"` (aliases such as `:sha256`
+  are accepted, and `nil` selects the default; see
+  `normalize_algorithm/1`).
+  """
+  @spec compute_signature(
+          map(),
+          String.t(),
+          String.t() | nil,
+          String.t(),
+          String.t() | atom() | nil
+        ) :: String.t()
+  def compute_signature(sign_params, uri, body, app_secret, algorithm) do
+    algorithm = normalize_algorithm(algorithm)
+    sign_string = build_sign_string(sign_params, uri, body, algorithm)
 
     encoded = url_encode(sign_string)
 
-    :crypto.mac(:hmac, :sha, app_secret <> "&", encoded)
+    :crypto.mac(:hmac, hmac_digest(algorithm), app_secret <> "&", encoded)
     |> Base.encode64()
   end
 
@@ -109,6 +200,7 @@ defmodule ExWebull.Auth do
   end
 
   defp do_sign(request, app_key, app_secret) do
+    algorithm = request.options[:webull_signature_algorithm] || @default_algorithm
     timestamp = generate_timestamp()
     nonce = generate_nonce()
     host = extract_host(request)
@@ -120,26 +212,25 @@ defmodule ExWebull.Auth do
       %{
         "x-app-key" => app_key,
         "x-timestamp" => timestamp,
-        "x-signature-algorithm" => @signature_algorithm,
+        "x-signature-algorithm" => algorithm,
         "x-signature-version" => @signature_version,
         "x-signature-nonce" => nonce,
         "host" => host
       }
       |> merge_query(query)
 
-    signature = compute_signature(sign_params, uri, body, app_secret)
+    signature = compute_signature(sign_params, uri, body, app_secret, algorithm)
 
     request
     |> Req.Request.put_header("x-app-key", app_key)
     |> Req.Request.put_header("x-timestamp", timestamp)
-    |> Req.Request.put_header("x-signature-algorithm", @signature_algorithm)
+    |> Req.Request.put_header("x-signature-algorithm", algorithm)
     |> Req.Request.put_header("x-signature-version", @signature_version)
     |> Req.Request.put_header("x-signature-nonce", nonce)
     |> Req.Request.put_header("x-signature", signature)
   end
 
-  @spec build_sign_string(map(), String.t(), String.t() | nil) :: String.t()
-  defp build_sign_string(sign_params, uri, body) do
+  defp build_sign_string(sign_params, uri, body, algorithm) do
     sorted =
       sign_params
       |> Enum.sort_by(fn {k, _v} -> k end)
@@ -152,19 +243,32 @@ defmodule ExWebull.Auth do
         _ -> uri <> "&" <> sorted
       end
 
-    case body_md5(body) do
+    case body_hash(body, algorithm) do
       nil -> base
-      md5 -> base <> "&" <> md5
+      hash -> base <> "&" <> hash
     end
   end
 
-  @spec body_md5(String.t() | nil) :: String.t() | nil
-  defp body_md5(nil), do: nil
-  defp body_md5(""), do: nil
+  # The body segment is the uppercase hex body hash for the scheme in
+  # use: SHA256 for "HMAC-SHA256", MD5 for the legacy "HMAC-SHA1". An
+  # empty body omits the segment entirely.
+  @spec body_hash(String.t() | nil, String.t()) :: String.t() | nil
+  defp body_hash(nil, _algorithm), do: nil
+  defp body_hash("", _algorithm), do: nil
 
-  defp body_md5(body) when is_binary(body) do
-    :crypto.hash(:md5, body) |> Base.encode16(case: :upper)
+  defp body_hash(body, algorithm) when is_binary(body) do
+    digest =
+      case algorithm do
+        "HMAC-SHA1" -> :crypto.hash(:md5, body)
+        "HMAC-SHA256" -> :crypto.hash(:sha256, body)
+      end
+
+    Base.encode16(digest, case: :upper)
   end
+
+  @spec hmac_digest(String.t()) :: :sha | :sha256
+  defp hmac_digest("HMAC-SHA1"), do: :sha
+  defp hmac_digest("HMAC-SHA256"), do: :sha256
 
   @spec url_encode(String.t()) :: String.t()
   defp url_encode(string) do

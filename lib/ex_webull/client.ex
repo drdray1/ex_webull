@@ -4,17 +4,21 @@ defmodule ExWebull.Client do
 
   Returns a `Req.Request.t()` preconfigured with base URL, JSON content
   type, transient retry, the required `x-version` header, an optional
-  access token, and an attached HMAC-SHA1 signer.
+  access token, and an attached HMAC request signer (HMAC-SHA256 by
+  default; see the `:signature_algorithm` option of `new/3`).
 
-  ## Two hosts
+  ## Three hosts
 
-  Webull serves trading and market data from different hosts:
+  Webull serves the trading and market-data APIs from different hosts,
+  and the Broker API (FD / Omni-Sub) from its own family:
 
-      trade = ExWebull.Client.new("app_key", "app_secret")
-      md    = ExWebull.Client.new_market_data("app_key", "app_secret")
+      trade  = ExWebull.Client.new("app_key", "app_secret")
+      md     = ExWebull.Client.new_market_data("app_key", "app_secret")
+      broker = ExWebull.Client.new_broker("app_key", "app_secret")
 
       {:ok, accounts} = ExWebull.Account.list(trade)
       {:ok, snap} = ExWebull.MarketData.Stock.snapshot(md, "AAPL")
+      {:ok, balances} = ExWebull.Broker.balances(broker, account_id: "ACC-1")
 
   ## Access tokens
 
@@ -39,6 +43,10 @@ defmodule ExWebull.Client do
     - `:base_url` — override the HTTP base URL (default from app config).
     - `:api_version` — `x-version` header value (default `"v3"`; the API
       still accepts `"v2"`).
+    - `:signature_algorithm` — request signing scheme: `"HMAC-SHA256"`
+      (default) or `"HMAC-SHA1"` (legacy; aliases such as `:sha256` work
+      too). App config `:signature_algorithm` sets the default for every
+      client; per-client options win. See `signature_algorithm/0`.
     - `:plug` — inject a `Req.Test` stub.
     - `:receive_timeout` — override receive timeout in ms (default from
       `timeout/0`, i.e. app config).
@@ -68,7 +76,10 @@ defmodule ExWebull.Client do
       |> maybe_put(:max_retries, Keyword.get(opts, :max_retries))
       |> maybe_put(:retry_delay, Keyword.get(opts, :retry_delay))
 
-    Req.new(req_opts) |> ExWebull.Auth.attach(app_key, app_secret)
+    algorithm = Keyword.get(opts, :signature_algorithm) || signature_algorithm()
+
+    Req.new(req_opts)
+    |> ExWebull.Auth.attach(app_key, app_secret, algorithm: algorithm)
   end
 
   @doc """
@@ -81,6 +92,19 @@ defmodule ExWebull.Client do
     new(app_key, app_secret, Keyword.put_new(opts, :base_url, market_data_base_url()))
   end
 
+  @doc """
+  Creates a client pointed at the Broker API (FD / Omni-Sub) host.
+
+  Accepts the same options as `new/3`; an explicit `:base_url` wins.
+  Defaults to `broker_base_url/0` — production
+  `https://broker-api.webull.com`; configure `:broker_base_url` to
+  reach the sandbox host `https://broker-api.sandbox.webull.com`.
+  """
+  @spec new_broker(String.t() | nil, String.t() | nil, keyword()) :: client()
+  def new_broker(app_key, app_secret, opts \\ []) do
+    new(app_key, app_secret, Keyword.put_new(opts, :base_url, broker_base_url()))
+  end
+
   @doc "Returns the Trading API base URL from application config."
   @spec base_url() :: String.t()
   def base_url, do: config(:base_url, "https://api.webull.com")
@@ -89,6 +113,36 @@ defmodule ExWebull.Client do
   @spec market_data_base_url() :: String.t()
   def market_data_base_url,
     do: config(:market_data_base_url, "https://broker-api.webull.com")
+
+  @doc """
+  Returns the request signing algorithm from application config.
+
+  Defaults to `"HMAC-SHA256"`. Set `"HMAC-SHA1"` to move every client to
+  the legacy scheme:
+
+      config :ex_webull, :config, signature_algorithm: "HMAC-SHA1"
+
+  A per-client `:signature_algorithm` option (see `new/3`) wins over this
+  default. The value is normalised, so `"hmac-sha1"` or `:sha256` also
+  work here.
+  """
+  @spec signature_algorithm() :: String.t()
+  def signature_algorithm do
+    config(:signature_algorithm, ExWebull.Auth.default_algorithm())
+    |> ExWebull.Auth.normalize_algorithm()
+  end
+
+  @doc """
+  Returns the Broker API (FD / Omni-Sub) base URL from application
+  config; defaults to the production host `https://broker-api.webull.com`.
+
+  The sandbox host is `https://broker-api.sandbox.webull.com`:
+
+      config :ex_webull, :config,
+        broker_base_url: "https://broker-api.sandbox.webull.com"
+  """
+  @spec broker_base_url() :: String.t()
+  def broker_base_url, do: config(:broker_base_url, "https://broker-api.webull.com")
 
   @doc """
   Returns the receive timeout in milliseconds every request uses unless a
@@ -115,6 +169,26 @@ defmodule ExWebull.Client do
   def trade_events_endpoint do
     {config(:trade_events_host, "events-api.webull.com"), config(:trade_events_port, 443)}
   end
+
+  @doc """
+  Returns the trade-events SSE subscribe URL.
+
+  Defaults to `"https://events-api.webull.com/subscribe/sse"`; the
+  sandbox endpoint is
+  `"https://events-api.sandbox.webull.com/subscribe/sse"`.
+  """
+  @spec trade_events_sse_url() :: String.t()
+  def trade_events_sse_url do
+    config(:trade_events_sse_url, "https://events-api.webull.com/subscribe/sse")
+  end
+
+  @doc """
+  Returns the configured trade-events transport.
+
+  `:grpc` (the default) or `:sse`; see `ExWebull.TradeEvents`.
+  """
+  @spec events_transport() :: :grpc | :sse
+  def events_transport, do: config(:events_transport, :grpc)
 
   @doc """
   Returns the FIX endpoint `{host, port}` from application config.

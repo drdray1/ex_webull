@@ -279,6 +279,142 @@ defmodule ExWebull.InstrumentsTest do
     assert {:ok, _} = ExWebull.Instruments.event_events(client, "JOBS")
   end
 
+  # ---- event_structured_targets/2 -------------------------------------------
+
+  test "event_structured_targets/2 sends every documented filter", %{
+    stub: stub,
+    client: client
+  } do
+    Req.Test.expect(stub, fn conn ->
+      assert conn.request_path ==
+               "/market-data/instruments/event-contracts/structured-targets/list"
+
+      q = query(conn)
+
+      assert q["structured_target_ids"] ==
+               "446902de-3e39-4562-b546-250a07f6d275,1b7b9d2e-54c3-492f-9d3a-a6d1"
+
+      assert q["type"] == "basketball_team"
+      assert q["pagination_key"] == "eyJ2IjoxLCJwYWdlSW5kZXgiOjJ9"
+
+      Req.Test.json(conn, %{
+        "data" => [
+          %{
+            "structured_target_id" => "446902de-3e39-4562-b546-250a07f6d275",
+            "name" => "Providence",
+            "team_name" => "Friars",
+            "type" => "basketball_team",
+            "abbreviation" => "PROV"
+          }
+        ],
+        "pagination_key" => "eyJ2IjoxLCJwYWdlSW5kZXgiOjN9"
+      })
+    end)
+
+    assert {:ok, %{"data" => [target], "pagination_key" => next}} =
+             ExWebull.Instruments.event_structured_targets(client,
+               structured_target_ids: [
+                 "446902de-3e39-4562-b546-250a07f6d275",
+                 "1b7b9d2e-54c3-492f-9d3a-a6d1"
+               ],
+               type: "basketball_team",
+               pagination_key: "eyJ2IjoxLCJwYWdlSW5kZXgiOjJ9"
+             )
+
+    assert target["abbreviation"] == "PROV"
+    assert next == "eyJ2IjoxLCJwYWdlSW5kZXgiOjN9"
+  end
+
+  test "event_structured_targets/2 takes the ids positionally, as a string or a list", %{
+    stub: stub,
+    client: client
+  } do
+    Req.Test.expect(stub, fn conn ->
+      assert conn.request_path ==
+               "/market-data/instruments/event-contracts/structured-targets/list"
+
+      q = query(conn)
+      assert q["structured_target_ids"] == "446902de-3e39-4562-b546-250a07f6d275"
+      refute Map.has_key?(q, "type")
+      refute Map.has_key?(q, "pagination_key")
+      Req.Test.json(conn, %{"data" => []})
+    end)
+
+    assert {:ok, %{"data" => []}} =
+             ExWebull.Instruments.event_structured_targets(
+               client,
+               "446902de-3e39-4562-b546-250a07f6d275"
+             )
+
+    Req.Test.expect(stub, fn conn ->
+      assert query(conn)["structured_target_ids"] ==
+               "446902de-3e39-4562-b546-250a07f6d275,1b7b9d2e-54c3-492f-9d3a-a6d1"
+
+      Req.Test.json(conn, %{"data" => []})
+    end)
+
+    assert {:ok, %{"data" => []}} =
+             ExWebull.Instruments.event_structured_targets(client, [
+               "446902de-3e39-4562-b546-250a07f6d275",
+               "1b7b9d2e-54c3-492f-9d3a-a6d1"
+             ])
+  end
+
+  test "event_structured_targets/2 narrows by type alone and drops empty ids", %{
+    stub: stub,
+    client: client
+  } do
+    Req.Test.expect(stub, fn conn ->
+      assert conn.request_path ==
+               "/market-data/instruments/event-contracts/structured-targets/list"
+
+      q = query(conn)
+      assert q["type"] == "basketball_team"
+      refute Map.has_key?(q, "structured_target_ids")
+      refute Map.has_key?(q, "pagination_key")
+      Req.Test.json(conn, %{"data" => []})
+    end)
+
+    assert {:ok, %{"data" => []}} =
+             ExWebull.Instruments.event_structured_targets(client,
+               structured_target_ids: [],
+               type: "basketball_team"
+             )
+  end
+
+  test "event_structured_targets/2 requires a selector", %{client: client} do
+    # The reference OpenAPI marks every query parameter optional, but
+    # the client requires :structured_target_ids or :type; raises all
+    # happen before any request, so no stub is needed.
+    assert_raise ArgumentError, ":structured_target_ids or :type is required", fn ->
+      ExWebull.Instruments.event_structured_targets(client)
+    end
+
+    assert_raise ArgumentError, fn ->
+      ExWebull.Instruments.event_structured_targets(client, "")
+    end
+
+    assert_raise ArgumentError, fn ->
+      ExWebull.Instruments.event_structured_targets(client, pagination_key: "eyJ2IjoxfQ==")
+    end
+  end
+
+  test "structured_targets/2 is an alias for event_structured_targets/2", %{
+    stub: stub,
+    client: client
+  } do
+    Req.Test.expect(stub, fn conn ->
+      assert conn.request_path ==
+               "/market-data/instruments/event-contracts/structured-targets/list"
+
+      assert query(conn)["type"] == "basketball_team"
+      Req.Test.json(conn, %{"data" => []})
+    end)
+
+    assert {:ok, %{"data" => []}} =
+             ExWebull.Instruments.structured_targets(client, type: "basketball_team")
+  end
+
   # ---- all_option_contracts/3 ------------------------------------------------
 
   defp contract_row(overrides) do

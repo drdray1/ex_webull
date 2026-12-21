@@ -57,6 +57,12 @@ defmodule ExWebull.MarketData.Futures do
   Historical bars (`GET /market-data/futures/bars/list`).
 
   `symbols` is a symbol or list of up to 20. `count` is capped at 1200.
+
+  ## Options
+
+    - `:category` — default `"US_FUTURES"`.
+    - `:start_time` / `:end_time` — epoch milliseconds bounding the
+      returned bars; omitted when not given.
   """
   @spec bars(client(), String.t() | [String.t()], String.t(), pos_integer(), keyword()) ::
           response()
@@ -65,7 +71,9 @@ defmodule ExWebull.MarketData.Futures do
       symbols: Request.symbols(symbols),
       category: opts[:category] || "US_FUTURES",
       timespan: timespan,
-      count: count
+      count: count,
+      start_time: opts[:start_time],
+      end_time: opts[:end_time]
     )
   end
 

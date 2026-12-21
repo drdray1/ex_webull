@@ -2,16 +2,19 @@ defmodule ExWebull do
   @moduledoc """
   Elixir client for the [Webull OpenAPI](https://developer.webull.com/apis/docs/).
 
-  Covers the HTTP Trading, Market Data, Instrument, and Fundamentals
-  endpoints, the MQTT market-data stream, and the gRPC trade-events
-  stream.
+  Covers the HTTP Trading, Broker API, Market Data, Instrument, and
+  Fundamentals endpoints, the MQTT market-data stream, and the gRPC
+  trade-events stream.
 
-  ## Two clients
+  ## Three clients
 
-  Trading and market data live on different hosts:
+  Trading, market data, and the Broker API live on different hosts:
 
-      trade = ExWebull.Client.new("app_key", "app_secret")
-      md    = ExWebull.Client.new_market_data("app_key", "app_secret")
+      trade  = ExWebull.Client.new("app_key", "app_secret")
+      md     = ExWebull.Client.new_market_data("app_key", "app_secret")
+      broker = ExWebull.Client.new_broker("app_key", "app_secret")
+
+      {:ok, balances} = ExWebull.Broker.balances(broker, account_id: "ACC-1")
 
   With Two-Factor Authentication enabled, create and verify an access
   token first — see `ExWebull.Token`.
@@ -22,14 +25,16 @@ defmodule ExWebull do
   |---|---|
   | Accounts | `ExWebull.Account`, `ExWebull.Assets` |
   | Orders and activity | `ExWebull.Trading` |
+  | Broker API (FD / Omni-Sub) | `ExWebull.Broker` |
   | Instrument reference data | `ExWebull.Instruments` |
   | Market data | `ExWebull.MarketData.Stock`, `.Option`, `.Futures`, `.Crypto`, `.Event` |
   | Ranked lists and watchlists | `ExWebull.MarketData.Screener`, `.Watchlist` |
   | Streaming subscriptions | `ExWebull.MarketData.Streaming`, `ExWebull.Mqtt.Connection` |
-  | Fundamentals | `ExWebull.Fundamentals.Stock`, `.Financial`, `.Fund` |
+  | Fundamentals | `ExWebull.Fundamentals.Stock`, `.Financial`, `.Fund`, `.Institutional` |
   | News | `ExWebull.News` |
+  | Community | `ExWebull.Community` |
   | Auth | `ExWebull.Token`, `ExWebull.OAuth`, `ExWebull.Auth` |
-  | Trade events | `ExWebull.TradeEvents.Connection` |
+  | Trade events | `ExWebull.TradeEvents`, `ExWebull.TradeEvents.Connection` (gRPC), `ExWebull.TradeEvents.SSE` |
 
   ## Quick start — trading
 
@@ -83,6 +88,17 @@ defmodule ExWebull do
         {:webull_trade_event, %ExWebull.TradeEvents.Event{} = e} -> IO.inspect(e)
       end
 
+  Pass `subscribe_type: :position` (or `2`) to receive event contract
+  position settlement events (`eventType: 1028`) instead of order
+  events. One app key can hold only one active subscription at a time
+  across the gRPC and SSE transports; a new subscribe request is
+  rejected while one is active, so stop the connection before
+  re-subscribing.
+  The same events are also available over Server-Sent Events instead
+  of gRPC — see `ExWebull.TradeEvents.SSE`, or pick the transport up
+  front with `ExWebull.TradeEvents.start_link/1` and config
+  `:events_transport`.
+
   ## Configuration
 
   Override endpoints via `config/config.exs`:
@@ -90,10 +106,13 @@ defmodule ExWebull do
       config :ex_webull, :config,
         base_url: "https://api.webull.com",
         market_data_base_url: "https://broker-api.webull.com",
+        broker_base_url: "https://broker-api.webull.com",
         mqtt_host: "data-api.webull.com",
         mqtt_port: 1883,
         trade_events_host: "events-api.webull.com",
         trade_events_port: 443,
+        trade_events_sse_url: "https://events-api.webull.com/subscribe/sse",
+        events_transport: :grpc,
         region: "US"
   """
 
@@ -102,4 +121,8 @@ defmodule ExWebull do
   defdelegate new_market_data(app_key, app_secret, opts \\ []),
     to: ExWebull.Client,
     as: :new_market_data
+
+  defdelegate new_broker(app_key, app_secret, opts \\ []),
+    to: ExWebull.Client,
+    as: :new_broker
 end

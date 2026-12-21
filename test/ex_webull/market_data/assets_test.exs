@@ -85,6 +85,8 @@ defmodule ExWebull.MarketData.AssetClassesTest do
         q = query(conn)
         assert q["timespan"] == "M5"
         assert q["count"] == "100"
+        refute Map.has_key?(q, "start_time")
+        refute Map.has_key?(q, "end_time")
         Req.Test.json(conn, %{})
       end)
 
@@ -97,6 +99,21 @@ defmodule ExWebull.MarketData.AssetClassesTest do
       end)
 
       Futures.footprint(client, "SILZ5", "S15")
+    end
+
+    test "bars/5 forwards start_time and end_time when provided", %{stub: stub, client: client} do
+      Req.Test.expect(stub, fn conn ->
+        assert conn.request_path == "/market-data/futures/bars/list"
+        q = query(conn)
+        assert q["start_time"] == "1767225600000"
+        assert q["end_time"] == "1767312000000"
+        Req.Test.json(conn, %{})
+      end)
+
+      Futures.bars(client, "SILZ5", "M5", 100,
+        start_time: 1_767_225_600_000,
+        end_time: 1_767_312_000_000
+      )
     end
   end
 
@@ -115,10 +132,27 @@ defmodule ExWebull.MarketData.AssetClassesTest do
         q = query(conn)
         assert q["timespan"] == "M1"
         assert q["real_time_required"] == "false"
+        refute Map.has_key?(q, "start_time")
+        refute Map.has_key?(q, "end_time")
         Req.Test.json(conn, %{})
       end)
 
       Crypto.bars(client, "BTCUSD", "M1", real_time_required: "false")
+    end
+
+    test "bars/4 forwards start_time and end_time when provided", %{stub: stub, client: client} do
+      Req.Test.expect(stub, fn conn ->
+        assert conn.request_path == "/market-data/crypto/bars/list"
+        q = query(conn)
+        assert q["start_time"] == "1767225600000"
+        assert q["end_time"] == "1767312000000"
+        Req.Test.json(conn, %{})
+      end)
+
+      Crypto.bars(client, "BTCUSD", "D",
+        start_time: 1_767_225_600_000,
+        end_time: 1_767_312_000_000
+      )
     end
   end
 
@@ -150,11 +184,29 @@ defmodule ExWebull.MarketData.AssetClassesTest do
 
       Req.Test.expect(stub, fn conn ->
         assert conn.request_path == "/market-data/event-contracts/bars/list"
-        assert query(conn)["timespan"] == "M15"
+        q = query(conn)
+        assert q["timespan"] == "M15"
+        refute Map.has_key?(q, "start_time")
+        refute Map.has_key?(q, "end_time")
         Req.Test.json(conn, %{})
       end)
 
       Event.bars(client, "EVT-1", "M15")
+    end
+
+    test "bars/4 forwards start_time and end_time when provided", %{stub: stub, client: client} do
+      Req.Test.expect(stub, fn conn ->
+        assert conn.request_path == "/market-data/event-contracts/bars/list"
+        q = query(conn)
+        assert q["start_time"] == "1767225600000"
+        assert q["end_time"] == "1767312000000"
+        Req.Test.json(conn, %{})
+      end)
+
+      Event.bars(client, "EVT-1", "M15",
+        start_time: 1_767_225_600_000,
+        end_time: 1_767_312_000_000
+      )
     end
   end
 
