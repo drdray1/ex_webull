@@ -30,7 +30,7 @@ defmodule ExWebull do
   | News | `ExWebull.News` |
   | Community | `ExWebull.Community` |
   | Auth | `ExWebull.Token`, `ExWebull.OAuth`, `ExWebull.Auth` |
-  | Trade events | `ExWebull.TradeEvents.Connection` |
+  | Trade events | `ExWebull.TradeEvents`, `ExWebull.TradeEvents.Connection` (gRPC), `ExWebull.TradeEvents.SSE` |
 
   ## Quick start — trading
 
@@ -90,6 +90,10 @@ defmodule ExWebull do
   across the gRPC and SSE transports; a new subscribe request is
   rejected while one is active, so stop the connection before
   re-subscribing.
+  The same events are also available over Server-Sent Events instead
+  of gRPC — see `ExWebull.TradeEvents.SSE`, or pick the transport up
+  front with `ExWebull.TradeEvents.start_link/1` and config
+  `:events_transport`.
 
   ## Configuration
 
@@ -102,6 +106,8 @@ defmodule ExWebull do
         mqtt_port: 1883,
         trade_events_host: "events-api.webull.com",
         trade_events_port: 443,
+        trade_events_sse_url: "https://events-api.webull.com/subscribe/sse",
+        events_transport: :grpc,
         region: "US"
   """
 

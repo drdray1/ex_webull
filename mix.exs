@@ -112,8 +112,11 @@ defmodule ExWebull.MixProject do
           ExWebull.Mqtt.Topics,
           ExWebull.Mqtt.Message
         ],
-        "Trade Events (gRPC)": [
+        "Trade Events": [
+          ExWebull.TradeEvents,
           ExWebull.TradeEvents.Connection,
+          ExWebull.TradeEvents.SSE,
+          ExWebull.TradeEvents.SSE.Stream,
           ExWebull.TradeEvents.Event
         ],
         Authentication: [

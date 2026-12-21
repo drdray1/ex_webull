@@ -142,6 +142,26 @@ defmodule ExWebull.Client do
     {config(:trade_events_host, "events-api.webull.com"), config(:trade_events_port, 443)}
   end
 
+  @doc """
+  Returns the trade-events SSE subscribe URL.
+
+  Defaults to `"https://events-api.webull.com/subscribe/sse"`; the
+  sandbox endpoint is
+  `"https://events-api.sandbox.webull.com/subscribe/sse"`.
+  """
+  @spec trade_events_sse_url() :: String.t()
+  def trade_events_sse_url do
+    config(:trade_events_sse_url, "https://events-api.webull.com/subscribe/sse")
+  end
+
+  @doc """
+  Returns the configured trade-events transport.
+
+  `:grpc` (the default) or `:sse`; see `ExWebull.TradeEvents`.
+  """
+  @spec events_transport() :: :grpc | :sse
+  def events_transport, do: config(:events_transport, :grpc)
+
   @doc "Returns the default region id (`\"US\"`)."
   @spec region() :: String.t()
   def region, do: config(:region, "US")

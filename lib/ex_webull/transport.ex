@@ -15,8 +15,9 @@ defmodule ExWebull.Transport do
   most of the suite's Mimic overhead. The connection tests copy and stub
   this small module instead (see `test/test_helper.exs`).
 
-  `ExWebull.Mqtt.Connection` and `ExWebull.TradeEvents.Connection` are
-  the intended callers; nothing else should go through here.
+  `ExWebull.Mqtt.Connection`, `ExWebull.TradeEvents.Connection`, and
+  `ExWebull.TradeEvents.SSE` are the intended callers; nothing else
+  should go through here.
   """
 
   @doc """
@@ -75,4 +76,16 @@ defmodule ExWebull.Transport do
           {:ok, Enumerable.t()} | {:error, term()}
   def events_subscribe(channel, request, opts),
     do: ExWebull.Proto.Events.EventService.Stub.subscribe(channel, request, opts)
+
+  @doc """
+  Opens the trade-events SSE channel at `url`.
+
+  Forwards to `ExWebull.TradeEvents.SSE.Stream.open/3` with identical
+  arguments; the returned stream yields `{:ok, frame} | {:error, reason}`
+  elements (see that module for the shape of `frame`).
+  """
+  @spec sse_open(String.t(), [{String.t(), String.t()}], iodata()) ::
+          {:ok, Enumerable.t()} | {:error, term()}
+  def sse_open(url, headers, body),
+    do: ExWebull.TradeEvents.SSE.Stream.open(url, headers, body)
 end
