@@ -3,8 +3,26 @@ defmodule ExWebull.TradeEvents.Connection do
   GenServer that opens the trade-events gRPC server-streaming RPC and
   forwards each received event to subscribers.
 
+  Two subscription kinds are supported (via `:subscribe_type`, see
+  `start_link/1`):
+
+    - `:trade` (`subscribe_type: 1`, the default) — order status
+      change events.
+    - `:position` (`subscribe_type: 2`) — event contract position
+      settlement events. Business frames arrive with `eventType: 1028`
+      and a payload that may be JSON-encoded twice;
+      `ExWebull.TradeEvents.Event` handles both.
+
   Subscribers get `{:webull_trade_event, %ExWebull.TradeEvents.Event{}}`
   messages.
+
+  ## Single active subscription
+
+  One app key can hold only ONE active subscription at a time, across
+  the gRPC and SSE transports. While a subscription is active, a new
+  subscribe request for the same app key is rejected and the active one
+  is unaffected — stop this connection (`stop/1`) before re-subscribing
+  with a different kind.
 
   ## Usage
 
@@ -41,13 +59,32 @@ defmodule ExWebull.TradeEvents.Connection do
   @doc """
   Starts the trade-events connection.
 
+  ## Subscription kinds
+
+  The subscription kind is chosen with `:subscribe_type`:
+
+    - `:trade` (or `1`, the default) — order status change events.
+    - `:position` (or `2`) — event contract position settlement
+      events; delivered as `eventType: 1028` frames (see
+      `ExWebull.TradeEvents.Event`).
+
+  Any other non-negative integer is forwarded as-is for forward
+  compatibility. Anything else stops the connection with
+  `{:error, {:invalid_subscribe_type, value}}`.
+
+  One app key can hold only one active subscription at a time, across
+  the gRPC and SSE transports: while a subscription is active, a new
+  subscribe request for the same app key is rejected and the active one
+  is unaffected. Unsubscribe (stop this connection), then re-subscribe
+  to switch kinds.
+
   ## Options
 
     - `:app_key` (required)
     - `:app_secret` (required)
     - `:accounts` — list of account ids (required)
     - `:host` / `:port` — override default events gRPC endpoint
-    - `:subscribe_type` — defaults to `1` (the only value currently allowed)
+    - `:subscribe_type` — `:trade`/`1` (default) or `:position`/`2`
     - `:subscribers` — initial PIDs to receive events
     - `:name` — register under a name
   """
@@ -83,24 +120,39 @@ defmodule ExWebull.TradeEvents.Connection do
     {default_host, default_port} = ExWebull.Client.trade_events_endpoint()
     host = Keyword.get(opts, :host, default_host)
     port = Keyword.get(opts, :port, default_port)
-    subscribe_type = Keyword.get(opts, :subscribe_type, 1)
-    subscribers = Keyword.get(opts, :subscribers, []) |> MapSet.new()
 
-    state = %{
-      app_key: app_key,
-      app_secret: app_secret,
-      accounts: accounts,
-      host: host,
-      port: port,
-      subscribe_type: subscribe_type,
-      subscribers: subscribers,
-      channel: nil,
-      consumer_pid: nil
-    }
+    with {:ok, subscribe_type} <- fetch_subscribe_type(opts) do
+      subscribers = Keyword.get(opts, :subscribers, []) |> MapSet.new()
 
-    case open_stream(state) do
-      {:ok, state} -> {:ok, state}
-      {:error, reason} -> {:stop, {:trade_events_connect_failed, reason}}
+      state = %{
+        app_key: app_key,
+        app_secret: app_secret,
+        accounts: accounts,
+        host: host,
+        port: port,
+        subscribe_type: subscribe_type,
+        subscribers: subscribers,
+        channel: nil,
+        consumer_pid: nil
+      }
+
+      case open_stream(state) do
+        {:ok, state} -> {:ok, state}
+        {:error, reason} -> {:stop, {:trade_events_connect_failed, reason}}
+      end
+    end
+  end
+
+  # `:trade` and `:position` are this library's names for the wire
+  # values `1` and `2`. Integers are forwarded unchanged so future
+  # server-side subscription types keep working without a library
+  # change.
+  defp fetch_subscribe_type(opts) do
+    case Keyword.get(opts, :subscribe_type, 1) do
+      :trade -> {:ok, 1}
+      :position -> {:ok, 2}
+      value when is_integer(value) and value >= 0 -> {:ok, value}
+      other -> {:error, {:invalid_subscribe_type, other}}
     end
   end
 

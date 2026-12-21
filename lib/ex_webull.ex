@@ -26,8 +26,9 @@ defmodule ExWebull do
   | Market data | `ExWebull.MarketData.Stock`, `.Option`, `.Futures`, `.Crypto`, `.Event` |
   | Ranked lists and watchlists | `ExWebull.MarketData.Screener`, `.Watchlist` |
   | Streaming subscriptions | `ExWebull.MarketData.Streaming`, `ExWebull.Mqtt.Connection` |
-  | Fundamentals | `ExWebull.Fundamentals.Stock`, `.Financial`, `.Fund` |
+  | Fundamentals | `ExWebull.Fundamentals.Stock`, `.Financial`, `.Fund`, `.Institutional` |
   | News | `ExWebull.News` |
+  | Community | `ExWebull.Community` |
   | Auth | `ExWebull.Token`, `ExWebull.OAuth`, `ExWebull.Auth` |
   | Trade events | `ExWebull.TradeEvents`, `ExWebull.TradeEvents.Connection` (gRPC), `ExWebull.TradeEvents.SSE` |
 
@@ -83,6 +84,12 @@ defmodule ExWebull do
         {:webull_trade_event, %ExWebull.TradeEvents.Event{} = e} -> IO.inspect(e)
       end
 
+  Pass `subscribe_type: :position` (or `2`) to receive event contract
+  position settlement events (`eventType: 1028`) instead of order
+  events. One app key can hold only one active subscription at a time
+  across the gRPC and SSE transports; a new subscribe request is
+  rejected while one is active, so stop the connection before
+  re-subscribing.
   The same events are also available over Server-Sent Events instead
   of gRPC — see `ExWebull.TradeEvents.SSE`, or pick the transport up
   front with `ExWebull.TradeEvents.start_link/1` and config

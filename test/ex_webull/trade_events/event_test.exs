@@ -47,4 +47,61 @@ defmodule ExWebull.TradeEvents.EventTest do
 
     assert %Event{payload: "not json {"} = Event.from_proto(resp)
   end
+
+  test "from_proto decodes a double-encoded 1028 position-event payload" do
+    event = %{
+      "event_name" => "Number of rate cuts in 2025",
+      "settle_result" => "Yes",
+      "settle_side" => "Yes",
+      "settle_amount" => "40.00"
+    }
+
+    # Webull ships this payload JSON-encoded twice: the payload field
+    # holds a JSON string that still contains the event JSON.
+    resp = %SubscribeResponse{
+      eventType: 1028,
+      subscribeType: 2,
+      contentType: "application/json",
+      payload: Jason.encode!(Jason.encode!(event)),
+      requestId: "REQ-1",
+      timestamp: 1_700_000_000
+    }
+
+    assert %Event{
+             event_type: 1028,
+             subscribe_type: 2,
+             payload: ^event,
+             request_id: "REQ-1",
+             timestamp: 1_700_000_000
+           } = Event.from_proto(resp)
+  end
+
+  test "from_proto decodes a single-encoded 1028 position-event payload" do
+    resp = %SubscribeResponse{
+      eventType: 1028,
+      subscribeType: 2,
+      contentType: "application/json",
+      payload: ~s({"event_name":"Number of rate cuts in 2025","settle_result":"Yes"}),
+      requestId: "REQ-1",
+      timestamp: 1_700_000_000
+    }
+
+    assert %Event{
+             event_type: 1028,
+             payload: %{
+               "event_name" => "Number of rate cuts in 2025",
+               "settle_result" => "Yes"
+             }
+           } = Event.from_proto(resp)
+  end
+
+  test "from_proto keeps a decoded JSON string that is not itself JSON" do
+    resp = %SubscribeResponse{
+      eventType: 1028,
+      contentType: "application/json",
+      payload: ~s("plain text")
+    }
+
+    assert %Event{event_type: 1028, payload: "plain text"} = Event.from_proto(resp)
+  end
 end
