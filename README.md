@@ -6,8 +6,8 @@ Covers the current (`x-version: v3`) API surface:
 
 - **Trading** — unified order placement, preview, replace, cancel, and
   batch place across equities, options, futures, crypto, and event
-  contracts; order history, open orders, order detail, and the
-  settlement activity ledger.
+  contracts; order history, open orders, order detail, the settlement
+  activity ledger, and ACATS/crypto transfer activities.
 - **Accounts** — account list, balances, and positions with cost
   basis and option legs.
 - **Instruments** — stock, option contract, futures, crypto, and event
@@ -149,6 +149,11 @@ end
 # Settlement ledger — fills, commissions, fees — to reconcile against
 {:ok, activities} =
   ExWebull.Trading.activities(trade, "ACC-1", activity_types: "TRADE")
+
+# ACATS / crypto transfer records, newest first; one record per
+# physical transfer, grouped by "acats_associated_number" for ACATS
+{:ok, transfers} =
+  ExWebull.Trading.transfer_activities(trade, account_id: "ACC-1", direction: "INCOMING")
 
 # Static contract data for enrichment
 {:ok, contracts} =

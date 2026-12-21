@@ -1,6 +1,7 @@
 defmodule ExWebull.Trading do
   @moduledoc """
-  Order placement and query — `/trading/orders/*`.
+  Order placement and query — `/trading/orders/*` — plus cash and
+  transfer activity queries under `/trading/activities/*`.
 
   One set of endpoints covers every asset class. Orders are
   differentiated by `instrument_type`: `EQUITY`, `OPTION`, `FUTURES`,
@@ -250,5 +251,120 @@ defmodule ExWebull.Trading do
       page_size: opts[:page_size],
       last_activity_id: opts[:last_activity_id]
     )
+  end
+
+  # ---- Transfer activities -----------------------------------------------
+
+  @doc """
+  Transfer records for an account
+  (`GET /trading/activities/transfer-activities/list`).
+
+  Covers ACATS transfers (North American broker-to-broker stock
+  transfers) and crypto transfers, incoming and outgoing, sorted by
+  `create_time` in descending order (newest first).
+
+  One record is one physical transfer: it carries its own `transfer_id`,
+  create time, and asset list. A complete ACATS transfer may settle
+  across several records — group them by `acats_associated_number` to
+  reconstruct the whole transfer; that field is `nil` for crypto.
+  Aggregation is left to the caller for now.
+
+  The response is `%{"data" => records, "pagination_key" => key}`. Send
+  the key back as `:pagination_key` to fetch the next page; when the
+  response omits `pagination_key` you are on the last page — the same
+  cursor pattern as `:last_client_order_id` in `order_history/3` and
+  `:last_activity_id` in `activities/3`.
+
+  ## Options
+
+    - `:account_id` (required) — target account. May also be given
+      positionally as the second argument, like the other functions in
+      this module.
+    - `:transfer_method` — `"ACATS"` (North America) or
+      `"CRYPTO_TRANSFER"`; a list is joined with commas.
+    - `:direction` — `"INCOMING"` or `"OUTGOING"`.
+    - `:status` — `"PENDING"`, `"COMPLETED"`, `"REJECTED"`, or
+      `"FAILED"`; a list is joined with commas.
+    - `:acats_transfer_types` — `"FULL"`, `"PARTIAL"`, `"RESIDUAL"`,
+      `"RECLAIM"`, or `"OTHER"`; a list is joined with commas. ACATS
+      only — not supported for crypto transfers.
+    - `:start_time` / `:end_time` — ISO8601 UTC,
+      `yyyy-MM-dd'T'HH:mm:ss.SSS'Z'`; filter by transfer create time,
+      with `:end_time` not earlier than `:start_time`.
+    - `:pagination_key` — cursor from the previous response; omit for
+      the first page.
+  """
+  @spec transfer_activities(client(), String.t() | keyword(), keyword()) :: response()
+  def transfer_activities(client, account_id_or_opts \\ [], opts \\ []) do
+    opts =
+      []
+      |> merge_slot(:account_id, account_id_or_opts)
+      |> merge_slot(:account_id, opts)
+
+    Request.get(client, "/trading/activities/transfer-activities/list",
+      account_id: require_param!(opts[:account_id], :account_id),
+      transfer_method: opts[:transfer_method] && Request.symbols(opts[:transfer_method]),
+      direction: opts[:direction],
+      status: opts[:status] && Request.symbols(opts[:status]),
+      acats_transfer_types:
+        opts[:acats_transfer_types] && Request.symbols(opts[:acats_transfer_types]),
+      start_time: opts[:start_time],
+      end_time: opts[:end_time],
+      pagination_key: opts[:pagination_key]
+    )
+  end
+
+  @doc """
+  One transfer record
+  (`GET /trading/activities/transfer-activities/get`).
+
+  Full detail of the one physical transfer with the given `transfer_id`
+  — positions, cash, the contra broker for ACATS, or the on-chain
+  addresses for crypto. As with the list endpoint, one record is one
+  physical transfer: a complete ACATS transfer may span several
+  `transfer_id`s linked through `acats_associated_number`.
+
+  ## Options
+
+    - `:account_id` (required) — target account.
+    - `:transfer_id` (required) — record id from `transfer_activities/2`.
+
+  Both may also be given positionally —
+  `transfer_activity_detail(client, account_id, transfer_id)` — like
+  `order_detail/3`.
+  """
+  @spec transfer_activity_detail(client(), String.t() | keyword(), String.t() | keyword()) ::
+          response()
+  def transfer_activity_detail(client, account_id_or_opts \\ [], transfer_id_or_opts \\ []) do
+    opts =
+      []
+      |> merge_slot(:account_id, account_id_or_opts)
+      |> merge_slot(:transfer_id, transfer_id_or_opts)
+
+    Request.get(client, "/trading/activities/transfer-activities/get",
+      account_id: require_param!(opts[:account_id], :account_id),
+      transfer_id: require_param!(opts[:transfer_id], :transfer_id)
+    )
+  end
+
+  @doc "Alias for `transfer_activity_detail/2`."
+  @spec transfer_activity(client(), String.t() | keyword(), String.t() | keyword()) :: response()
+  def transfer_activity(client, account_id_or_opts \\ [], transfer_id_or_opts \\ []) do
+    transfer_activity_detail(client, account_id_or_opts, transfer_id_or_opts)
+  end
+
+  # The transfer endpoints take their required ids either positionally —
+  # like the rest of this module — or as option keys. A non-empty binary
+  # fills `key`, a keyword list is merged as-is, and anything else is
+  # ignored here so `require_param!/2` can report it as missing.
+  defp merge_slot(acc, _key, value) when value in [nil, ""], do: acc
+  defp merge_slot(acc, key, value) when is_binary(value), do: Keyword.put(acc, key, value)
+  defp merge_slot(acc, _key, value) when is_list(value), do: Keyword.merge(value, acc)
+  defp merge_slot(acc, _key, _value), do: acc
+
+  defp require_param!(value, _key) when is_binary(value) and value != "", do: value
+
+  defp require_param!(_value, key) do
+    raise ArgumentError, "#{inspect(key)} is required"
   end
 end
