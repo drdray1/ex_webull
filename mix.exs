@@ -102,7 +102,8 @@ defmodule ExWebull.MixProject do
         Fundamentals: [
           ExWebull.Fundamentals.Stock,
           ExWebull.Fundamentals.Financial,
-          ExWebull.Fundamentals.Fund
+          ExWebull.Fundamentals.Fund,
+          ExWebull.Fundamentals.Institutional
         ],
         "Streaming (MQTT)": [
           ExWebull.MarketData.Streaming,
