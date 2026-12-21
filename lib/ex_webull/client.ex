@@ -131,6 +131,8 @@ defmodule ExWebull.Client do
     config(:signature_algorithm, ExWebull.Auth.default_algorithm())
     |> ExWebull.Auth.normalize_algorithm()
   end
+
+  @doc """
   Returns the Broker API (FD / Omni-Sub) base URL from application
   config; defaults to the production host `https://broker-api.webull.com`.
 
