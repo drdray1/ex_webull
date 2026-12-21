@@ -147,6 +147,39 @@ defmodule ExWebull.FIX.MessageTest do
     assert {12_345, "vendor"} in msg.fields
   end
 
+  test "keeps a non-numeric BodyLength and MsgSeqNum as raw strings" do
+    {:ok, wire} =
+      Message.encode(%{msg_type: "0"},
+        sender_comp_id: "A",
+        target_comp_id: "B",
+        seq_num: 1,
+        sending_time: "20261221-09:30:00"
+      )
+
+    # A corrupted or desynced stream may carry a malformed 9 or 34;
+    # decoding must not fail but preserve the raw values. Recompute
+    # the checksum over the corrupted body so checksum_ok? holds too.
+    corrupted =
+      wire
+      |> String.replace(~r/9=\d+/, "9=12x")
+      |> String.replace("34=1", "34=1x5")
+      |> String.replace(~r/10=\d{3}$/, "")
+
+    checksum =
+      corrupted
+      |> :binary.bin_to_list()
+      |> Enum.sum()
+      |> rem(256)
+      |> Integer.to_string()
+      |> String.pad_leading(3, "0")
+
+    assert {:ok, msg} = Message.decode(corrupted <> "10=" <> checksum)
+    assert msg.msg_type == "0"
+    assert msg.checksum_ok?
+    assert msg.body_length == "12x"
+    assert msg.seq_num == "1x5"
+  end
+
   test "fills header defaults and stringifies values" do
     {:ok, wire} = Message.encode(%{108 => 30, msg_type: "0"})
     {:ok, msg} = Message.decode(wire)

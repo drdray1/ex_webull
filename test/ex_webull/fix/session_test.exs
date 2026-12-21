@@ -284,6 +284,32 @@ defmodule ExWebull.FIX.SessionTest do
     FIX.stop(pid)
   end
 
+  test "keeps running when MsgSeqNum (34) is non-numeric" do
+    {:ok, pid} = FIX.start_link(session_opts(subscribers: [self()]))
+    assert_receive {:sent, _, _, _}
+
+    log =
+      capture_log(fn ->
+        # A corrupted or desynced stream (or an echo of a message
+        # encoded with seq_num: "1x5") delivers a non-numeric tag 34:
+        # the session must warn and dispatch, not crash.
+        send(pid, {:tcp, :fake, server_msg("8", "1x5", cl_ord_id: "a")})
+        assert_receive {:webull_fix_message, m1}, 1_000
+        assert m1.msg_type == "8"
+        assert m1.seq_num == "1x5"
+
+        # The receive counter did not move; the next in-order message
+        # is still processed normally.
+        send(pid, {:tcp, :fake, server_msg("8", 1, cl_ord_id: "b")})
+        assert_receive {:webull_fix_message, m2}, 1_000
+        assert m2.seq_num == 1
+      end)
+
+    assert log =~ "non-numeric MsgSeqNum"
+
+    FIX.stop(pid)
+  end
+
   test "acknowledges a peer Logout and stops" do
     {:ok, pid} = FIX.start_link(session_opts())
     assert_receive {:sent, _, _, _}

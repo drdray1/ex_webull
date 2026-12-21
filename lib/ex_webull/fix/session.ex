@@ -377,6 +377,19 @@ defmodule ExWebull.FIX.Session do
 
   defp route(%{seq_num: nil} = msg, state), do: dispatch(msg, state)
 
+  # A non-numeric tag 34 — a corrupted or desynced stream, or an echo
+  # of `Message.encode(fields, seq_num: "x")` — can be neither compared
+  # nor incremented; like the malformed NewSeqNo (tag 36) fallback,
+  # leave the receive counter alone and dispatch the message anyway.
+  defp route(%{seq_num: seq_num} = msg, state) when not is_integer(seq_num) do
+    Logger.warning(
+      "ExWebull.FIX.Session: non-numeric MsgSeqNum (34): #{inspect(seq_num)}; " <>
+        "dispatching without advancing the sequence counter"
+    )
+
+    dispatch(msg, state)
+  end
+
   defp route(msg, %{next_in_seq: next} = state) do
     cond do
       msg.seq_num < next ->
