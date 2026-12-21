@@ -83,6 +83,13 @@ defmodule ExWebull do
         {:webull_trade_event, %ExWebull.TradeEvents.Event{} = e} -> IO.inspect(e)
       end
 
+  Pass `subscribe_type: :position` (or `2`) to receive event contract
+  position settlement events (`eventType: 1028`) instead of order
+  events. One app key can hold only one active subscription at a time
+  across the gRPC and SSE transports; a new subscribe request is
+  rejected while one is active, so stop the connection before
+  re-subscribing.
+
   ## Configuration
 
   Override endpoints via `config/config.exs`:

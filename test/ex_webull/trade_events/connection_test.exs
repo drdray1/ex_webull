@@ -58,6 +58,26 @@ defmodule ExWebull.TradeEvents.ConnectionTest do
                     %Event{event_type: :SubscribeSuccess, payload: %{"orderId" => "ORD-1"}}}
   end
 
+  test "handle_info fans out a double-decoded 1028 position event" do
+    event = %{"event_name" => "Number of rate cuts in 2025", "settle_result" => "Yes"}
+
+    resp = %SubscribeResponse{
+      eventType: 1028,
+      subscribeType: 2,
+      contentType: "application/json",
+      payload: Jason.encode!(Jason.encode!(event)),
+      requestId: "REQ-1",
+      timestamp: 1_700_000_000
+    }
+
+    s = state(%{subscribers: MapSet.new([self()])})
+
+    assert {:noreply, ^s} = Connection.handle_info({:trade_event_frame, resp}, s)
+
+    assert_receive {:webull_trade_event,
+                    %Event{event_type: 1028, subscribe_type: 2, payload: ^event}}
+  end
+
   test "handle_info skips dead subscriber pids" do
     dead = spawn(fn -> :ok end)
     ref = Process.monitor(dead)

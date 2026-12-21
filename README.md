@@ -17,7 +17,7 @@ Covers the current (`x-version: v3`) API surface:
 - **Fundamentals** — financial statements, indicators, calendars,
   filings, capital flow, and fund data.
 - **Streaming** — MQTT market data with protobuf decoding, and gRPC
-  trade events with JSON-decoded payloads.
+  trade and position events with JSON-decoded payloads.
 
 All signed requests use Webull's HMAC-SHA1 scheme, verified against the
 reference vectors in the signature docs.
@@ -222,6 +222,12 @@ receive do
 end
 ```
 
+Pass `subscribe_type: :position` (or `2`) to subscribe to event
+contract position settlement events (`eventType: 1028` frames) instead
+of order events. One app key can hold only one active subscription at
+a time, across the gRPC and SSE transports: a new subscribe request is
+rejected while one is active — stop the connection, then re-subscribe.
+
 ## Configuration
 
 ```elixir
@@ -271,7 +277,7 @@ transports covering connect, stream consumption, error frames, and
 teardown. Neither transport is exercised against live Webull servers.
 
 `mix test --cover` enforces a minimum of 86%; the suite currently runs
-at 98.9%.
+at 96%.
 
 ## License
 
