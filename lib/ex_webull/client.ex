@@ -7,15 +7,18 @@ defmodule ExWebull.Client do
   access token, and an attached HMAC request signer (HMAC-SHA256 by
   default; see the `:signature_algorithm` option of `new/3`).
 
-  ## Two hosts
+  ## Three hosts
 
-  Webull serves trading and market data from different hosts:
+  Webull serves the trading and market-data APIs from different hosts,
+  and the Broker API (FD / Omni-Sub) from its own family:
 
-      trade = ExWebull.Client.new("app_key", "app_secret")
-      md    = ExWebull.Client.new_market_data("app_key", "app_secret")
+      trade  = ExWebull.Client.new("app_key", "app_secret")
+      md     = ExWebull.Client.new_market_data("app_key", "app_secret")
+      broker = ExWebull.Client.new_broker("app_key", "app_secret")
 
       {:ok, accounts} = ExWebull.Account.list(trade)
       {:ok, snap} = ExWebull.MarketData.Stock.snapshot(md, "AAPL")
+      {:ok, balances} = ExWebull.Broker.balances(broker, account_id: "ACC-1")
 
   ## Access tokens
 
@@ -89,6 +92,19 @@ defmodule ExWebull.Client do
     new(app_key, app_secret, Keyword.put_new(opts, :base_url, market_data_base_url()))
   end
 
+  @doc """
+  Creates a client pointed at the Broker API (FD / Omni-Sub) host.
+
+  Accepts the same options as `new/3`; an explicit `:base_url` wins.
+  Defaults to `broker_base_url/0` — production
+  `https://broker-api.webull.com`; configure `:broker_base_url` to
+  reach the sandbox host `https://broker-api.sandbox.webull.com`.
+  """
+  @spec new_broker(String.t() | nil, String.t() | nil, keyword()) :: client()
+  def new_broker(app_key, app_secret, opts \\ []) do
+    new(app_key, app_secret, Keyword.put_new(opts, :base_url, broker_base_url()))
+  end
+
   @doc "Returns the Trading API base URL from application config."
   @spec base_url() :: String.t()
   def base_url, do: config(:base_url, "https://api.webull.com")
@@ -115,6 +131,18 @@ defmodule ExWebull.Client do
     config(:signature_algorithm, ExWebull.Auth.default_algorithm())
     |> ExWebull.Auth.normalize_algorithm()
   end
+
+  @doc """
+  Returns the Broker API (FD / Omni-Sub) base URL from application
+  config; defaults to the production host `https://broker-api.webull.com`.
+
+  The sandbox host is `https://broker-api.sandbox.webull.com`:
+
+      config :ex_webull, :config,
+        broker_base_url: "https://broker-api.sandbox.webull.com"
+  """
+  @spec broker_base_url() :: String.t()
+  def broker_base_url, do: config(:broker_base_url, "https://broker-api.webull.com")
 
   @doc """
   Returns the receive timeout in milliseconds every request uses unless a

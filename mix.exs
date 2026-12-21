@@ -86,6 +86,9 @@ defmodule ExWebull.MixProject do
           ExWebull.Options,
           ExWebull.Trading
         ],
+        "Broker API (FD / Omni-Sub)": [
+          ExWebull.Broker
+        ],
         Instruments: [
           ExWebull.Instruments
         ],

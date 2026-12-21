@@ -39,14 +39,15 @@ def deps do
 end
 ```
 
-## Two clients
+## Three clients
 
-Trading and market data are served from different hosts, so build one
-client for each:
+Trading, market data, and the Broker API are served from different
+hosts, so build one client for each:
 
 ```elixir
-trade = ExWebull.Client.new("app_key", "app_secret")
-md    = ExWebull.Client.new_market_data("app_key", "app_secret")
+trade  = ExWebull.Client.new("app_key", "app_secret")
+md     = ExWebull.Client.new_market_data("app_key", "app_secret")
+broker = ExWebull.Client.new_broker("app_key", "app_secret")
 ```
 
 If your account has Two-Factor Authentication enabled, create a token,
@@ -171,6 +172,26 @@ ExWebull.Instruments.option_expiries(chain)
 # => [~D[2026-01-16], ~D[2026-02-20], ~D[2026-03-20]]
 ```
 
+### Broker API (FD / Omni-Sub)
+
+The Broker API surface — master data, instruments, assets, and
+order queries — lives on its own host family and behind the same
+signing:
+
+```elixir
+broker = ExWebull.Client.new_broker("app_key", "app_secret")
+
+{:ok, enums} = ExWebull.Broker.enums(broker, data_type: "ORDER_TYPE")
+{:ok, balances} = ExWebull.Broker.balances(broker, account_id: "ACC-1")
+{:ok, orders} = ExWebull.Broker.open_orders(broker, account_id: "ACC-1")
+```
+
+Sandbox is a config change:
+`broker_base_url: "https://broker-api.sandbox.webull.com"`. Order
+queries are tight — the Trading API equivalents allow 2 requests per 2
+seconds in Production — so treat them accordingly. Reads only; order
+writes, funding, and the broker-specific tiers are not covered.
+
 ### Market data
 
 ```elixir
@@ -270,6 +291,7 @@ supervisor restarts it.
 config :ex_webull, :config,
   base_url: "https://api.webull.com",
   market_data_base_url: "https://broker-api.webull.com",
+  broker_base_url: "https://broker-api.webull.com",
   mqtt_host: "data-api.webull.com",
   mqtt_port: 1883,
   trade_events_host: "events-api.webull.com",
@@ -308,9 +330,13 @@ so failures arrive as tagged tuples with the response body exposed:
 
 ## Scope
 
-The Broker API (account opening, ACH and wire funding, journals, fees,
-and the Display Solution market-data tier) is not covered — it targets
-brokerage partners with separate credentials.
+`ExWebull.Broker` covers the first increment of the Broker API
+(master data, instruments, assets, cash activities, order queries).
+The rest of the Broker surface — order writes (place/replace/cancel),
+funding (bank linking, transfers, deposits, withdrawals, dividends,
+journals), fees/credits, agreements, forms, documents, event push — is
+not covered and targets brokerage partners with separate credentials,
+as does the Display Solution market-data tier and account opening.
 
 ## Status
 

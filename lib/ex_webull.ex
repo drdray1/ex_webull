@@ -2,16 +2,19 @@ defmodule ExWebull do
   @moduledoc """
   Elixir client for the [Webull OpenAPI](https://developer.webull.com/apis/docs/).
 
-  Covers the HTTP Trading, Market Data, Instrument, and Fundamentals
-  endpoints, the MQTT market-data stream, and the gRPC trade-events
-  stream.
+  Covers the HTTP Trading, Broker API, Market Data, Instrument, and
+  Fundamentals endpoints, the MQTT market-data stream, and the gRPC
+  trade-events stream.
 
-  ## Two clients
+  ## Three clients
 
-  Trading and market data live on different hosts:
+  Trading, market data, and the Broker API live on different hosts:
 
-      trade = ExWebull.Client.new("app_key", "app_secret")
-      md    = ExWebull.Client.new_market_data("app_key", "app_secret")
+      trade  = ExWebull.Client.new("app_key", "app_secret")
+      md     = ExWebull.Client.new_market_data("app_key", "app_secret")
+      broker = ExWebull.Client.new_broker("app_key", "app_secret")
+
+      {:ok, balances} = ExWebull.Broker.balances(broker, account_id: "ACC-1")
 
   With Two-Factor Authentication enabled, create and verify an access
   token first — see `ExWebull.Token`.
@@ -22,6 +25,7 @@ defmodule ExWebull do
   |---|---|
   | Accounts | `ExWebull.Account`, `ExWebull.Assets` |
   | Orders and activity | `ExWebull.Trading` |
+  | Broker API (FD / Omni-Sub) | `ExWebull.Broker` |
   | Instrument reference data | `ExWebull.Instruments` |
   | Market data | `ExWebull.MarketData.Stock`, `.Option`, `.Futures`, `.Crypto`, `.Event` |
   | Ranked lists and watchlists | `ExWebull.MarketData.Screener`, `.Watchlist` |
@@ -102,6 +106,7 @@ defmodule ExWebull do
       config :ex_webull, :config,
         base_url: "https://api.webull.com",
         market_data_base_url: "https://broker-api.webull.com",
+        broker_base_url: "https://broker-api.webull.com",
         mqtt_host: "data-api.webull.com",
         mqtt_port: 1883,
         trade_events_host: "events-api.webull.com",
@@ -116,4 +121,8 @@ defmodule ExWebull do
   defdelegate new_market_data(app_key, app_secret, opts \\ []),
     to: ExWebull.Client,
     as: :new_market_data
+
+  defdelegate new_broker(app_key, app_secret, opts \\ []),
+    to: ExWebull.Client,
+    as: :new_broker
 end
