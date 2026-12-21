@@ -13,7 +13,8 @@ Covers the current (`x-version: v3`) API surface:
 - **Instruments** — stock, option contract, futures, crypto, and event
   contract reference data, plus company profiles and analyst coverage.
 - **Market data** — snapshots, quotes, ticks, bars, and footprint for
-  every asset class; NOII, screeners, watchlists, and news summaries.
+  every asset class; NOII, screeners, watchlists, and news (keyword
+  search, stock news, article detail, and summaries).
 - **Fundamentals** — financial statements, indicators, calendars,
   filings, capital flow, and fund data.
 - **Streaming** — MQTT market data with protobuf decoding, and gRPC
