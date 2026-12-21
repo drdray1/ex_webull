@@ -122,6 +122,11 @@ defmodule ExWebull.MixProject do
           ExWebull.TradeEvents.SSE.Stream,
           ExWebull.TradeEvents.Event
         ],
+        FIX: [
+          ExWebull.FIX,
+          ExWebull.FIX.Session,
+          ExWebull.FIX.Message
+        ],
         Authentication: [
           ExWebull.Auth,
           ExWebull.Token,
