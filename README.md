@@ -19,8 +19,11 @@ Covers the current (`x-version: v3`) API surface:
 - **Streaming** — MQTT market data with protobuf decoding, and gRPC
   trade events with JSON-decoded payloads.
 
-All signed requests use Webull's HMAC-SHA1 scheme, verified against the
-reference vectors in the signature docs.
+All signed requests use Webull's HMAC-SHA256 scheme by default — the
+legacy HMAC-SHA1 scheme stays available through the `:signature_algorithm`
+client option. The SHA256 scheme is verified against the worked example
+in the signature docs; the legacy scheme against the Python-SDK
+reference vectors.
 
 ## Installation
 
@@ -234,8 +237,14 @@ config :ex_webull, :config,
   trade_events_host: "events-api.webull.com",
   trade_events_port: 443,
   region: "US",
+  signature_algorithm: "HMAC-SHA256",
   timeout: 30_000
 ```
+
+`signature_algorithm` selects the request signing scheme for every
+client: `"HMAC-SHA256"` (the default) or the legacy `"HMAC-SHA1"`. A
+per-client `:signature_algorithm` option passed to `ExWebull.Client.new/3`
+wins over this default.
 
 `timeout` is the per-request receive timeout in milliseconds (default
 30_000); a per-client `:receive_timeout` option still wins. The client
@@ -271,7 +280,7 @@ transports covering connect, stream consumption, error frames, and
 teardown. Neither transport is exercised against live Webull servers.
 
 `mix test --cover` enforces a minimum of 86%; the suite currently runs
-at 98.9%.
+at 96.2%.
 
 ## License
 
