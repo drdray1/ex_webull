@@ -1,0 +1,62 @@
+name: "Factory spec"
+description: "Spec for the dark code factory (implemented and verified without steering)."
+title: "[factory] "
+labels: ["factory"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for writing a factory spec! The dark code factory picks up issues
+        like this one and implements them without steering: it writes the code
+        on its own and then verifies the result against your acceptance criteria.
+        Before you submit, make sure a spec can be implemented and checked
+        without asking any questions. If a competent engineer (or a model) would
+        need to interrupt you to ask what you meant, add that answer here now.
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: One paragraph. What should exist when this spec is done?
+    validations:
+      required: true
+  - type: textarea
+    id: non-goals
+    attributes:
+      label: Non-Goals
+      description: What is explicitly out of scope, so the factory does not over-build?
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance-criteria
+    attributes:
+      label: Acceptance Criteria
+      description: >-
+        One checkable statement per line: inputs, outputs, error shapes,
+        request paths/params. Each line must be verifiable by a hidden holdout
+        without reading implementation notes or asking questions.
+      value: |
+        - [ ]
+        - [ ]
+        - [ ]
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Constraints
+      description: >-
+        Optional. Rules the implementation must respect, e.g. stable public
+        API, no new deps, no network in tests.
+      placeholder: e.g. "Do not change the public API of the affected module."
+    validations:
+      required: false
+  - type: textarea
+    id: holdout-hint
+    attributes:
+      label: Holdout Hint
+      description: >-
+        Optional. Edge cases a hidden holdout should cover. Describe the
+        behavior; never paste holdout code.
+      placeholder: e.g. "A nil id in the request body should 422 with the shape used by X"
+    validations:
+      required: false
