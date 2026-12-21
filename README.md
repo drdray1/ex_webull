@@ -21,7 +21,7 @@ Covers the current (`x-version: v3`) API surface:
 - **Community** — community posts and comments, hot-ticker rankings,
   and the signed-in user's own post list.
 - **Streaming** — MQTT market data with protobuf decoding, and gRPC
-  trade events with JSON-decoded payloads.
+  trade and position events with JSON-decoded payloads.
 
 All signed requests use Webull's HMAC-SHA256 scheme by default — the
 legacy HMAC-SHA1 scheme stays available through the `:signature_algorithm`
@@ -234,6 +234,12 @@ receive do
   {:webull_trade_event, %ExWebull.TradeEvents.Event{} = e} -> IO.inspect(e)
 end
 ```
+
+Pass `subscribe_type: :position` (or `2`) to subscribe to event
+contract position settlement events (`eventType: 1028` frames) instead
+of order events. One app key can hold only one active subscription at
+a time, across the gRPC and SSE transports: a new subscribe request is
+rejected while one is active — stop the connection, then re-subscribe.
 
 ## Configuration
 

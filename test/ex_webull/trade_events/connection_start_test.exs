@@ -146,6 +146,57 @@ defmodule ExWebull.TradeEvents.ConnectionStartTest do
     assert metadata["x-signature-algorithm"] == "HMAC-SHA1"
   end
 
+  test "start_link/1 subscribes to trade events by default" do
+    test = self()
+
+    stub(Transport, :grpc_connect, fn _target, _opts -> {:ok, @channel} end)
+    stub(Transport, :grpc_disconnect, fn @channel -> {:ok, @channel} end)
+
+    stub(Transport, :events_subscribe, fn @channel, req, _opts ->
+      send(test, {:request, req})
+      {:ok, []}
+    end)
+
+    {:ok, _conn} = start()
+
+    assert_receive {:request, req}
+    assert req.subscribeType == 1
+  end
+
+  test "start_link/1 subscribes to position events with :position or 2" do
+    test = self()
+
+    stub(Transport, :grpc_connect, fn _target, _opts -> {:ok, @channel} end)
+    stub(Transport, :grpc_disconnect, fn @channel -> {:ok, @channel} end)
+
+    stub(Transport, :events_subscribe, fn @channel, req, _opts ->
+      send(test, {:request, req})
+      {:ok, []}
+    end)
+
+    {:ok, _conn} = start(subscribe_type: :position)
+
+    assert_receive {:request, req}
+    assert req.subscribeType == 2
+
+    {:ok, _conn} = start(subscribe_type: 2)
+
+    assert_receive {:request, req}
+    assert req.subscribeType == 2
+  end
+
+  # The moduledoc explains why this suite is global-Mimic/`async: false`;
+  # this particular test would not even need the stubs (the invalid type
+  # stops `init/1` before the stream opens), but the global setup still
+  # applies file-wide.
+  test "start_link/1 rejects an unknown :subscribe_type" do
+    stub(Transport, :grpc_connect, fn _target, _opts -> {:ok, @channel} end)
+    stub(Transport, :grpc_disconnect, fn @channel -> {:ok, @channel} end)
+    stub(Transport, :events_subscribe, fn @channel, _req, _opts -> {:ok, []} end)
+
+    assert {:error, {:invalid_subscribe_type, :bogus}} = start(subscribe_type: :bogus)
+  end
+
   test "start_link/1 honours host and port overrides" do
     test = self()
 
