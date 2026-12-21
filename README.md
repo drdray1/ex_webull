@@ -208,7 +208,7 @@ event contracts, plus `notice` and `echo`. Each app key allows 5
 concurrent connections, and subscriptions are not restored automatically
 after a reconnect.
 
-### Trade events (gRPC)
+### Trade events (gRPC or SSE)
 
 ```elixir
 {:ok, ev} =
@@ -222,6 +222,29 @@ receive do
 end
 ```
 
+Trade and position events are also available over Server-Sent Events
+(`POST https://events-api.webull.com/subscribe/sse`) instead of gRPC.
+`ExWebull.TradeEvents.SSE` exposes the same client API and delivers
+the same `{:webull_trade_event, %ExWebull.TradeEvents.Event{}}`
+messages; `subscribeType: 2` selects position events. Pick a transport
+up front with `ExWebull.TradeEvents.start_link/1` — the `:transport`
+option or `:events_transport` config selects `:grpc` (the default) or
+`:sse`:
+
+```elixir
+{:ok, ev} =
+  ExWebull.TradeEvents.start_link(
+    app_key: "ak", app_secret: "sk",
+    accounts: ["ACC-1"], subscribers: [self()],
+    transport: :sse
+  )
+```
+
+One active subscription per app key is allowed across both transports
+combined. As with the gRPC channel, reconnecting is the caller's
+job: when the SSE stream closes the process exits normally and a
+supervisor restarts it.
+
 ## Configuration
 
 ```elixir
@@ -233,6 +256,8 @@ config :ex_webull, :config,
   mqtt_port: 1883,
   trade_events_host: "events-api.webull.com",
   trade_events_port: 443,
+  trade_events_sse_url: "https://events-api.webull.com/subscribe/sse",
+  events_transport: :grpc,
   region: "US",
   timeout: 30_000
 ```

@@ -29,7 +29,7 @@ defmodule ExWebull do
   | Fundamentals | `ExWebull.Fundamentals.Stock`, `.Financial`, `.Fund` |
   | News | `ExWebull.News` |
   | Auth | `ExWebull.Token`, `ExWebull.OAuth`, `ExWebull.Auth` |
-  | Trade events | `ExWebull.TradeEvents.Connection` |
+  | Trade events | `ExWebull.TradeEvents`, `ExWebull.TradeEvents.Connection` (gRPC), `ExWebull.TradeEvents.SSE` |
 
   ## Quick start — trading
 
@@ -83,6 +83,11 @@ defmodule ExWebull do
         {:webull_trade_event, %ExWebull.TradeEvents.Event{} = e} -> IO.inspect(e)
       end
 
+  The same events are also available over Server-Sent Events instead
+  of gRPC — see `ExWebull.TradeEvents.SSE`, or pick the transport up
+  front with `ExWebull.TradeEvents.start_link/1` and config
+  `:events_transport`.
+
   ## Configuration
 
   Override endpoints via `config/config.exs`:
@@ -94,6 +99,8 @@ defmodule ExWebull do
         mqtt_port: 1883,
         trade_events_host: "events-api.webull.com",
         trade_events_port: 443,
+        trade_events_sse_url: "https://events-api.webull.com/subscribe/sse",
+        events_transport: :grpc,
         region: "US"
   """
 

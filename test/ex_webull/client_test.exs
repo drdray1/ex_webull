@@ -101,6 +101,39 @@ defmodule ExWebull.ClientTest do
       assert {"events-api.webull.com", 443} = Client.trade_events_endpoint()
     end
 
+    test "trade_events_sse_url/0 returns the default SSE endpoint" do
+      assert Client.trade_events_sse_url() == "https://events-api.webull.com/subscribe/sse"
+    end
+
+    # Single test on purpose: like the timeout test below, the config
+    # override and the default assertion would race each other if split
+    # across async tests sharing one env key.
+    test "trade_events_sse_url/0 and events_transport/0 read config overrides" do
+      previous = Application.get_env(:ex_webull, :config, [])
+
+      assert Client.events_transport() == :grpc
+
+      Application.put_env(
+        :ex_webull,
+        :config,
+        previous
+        |> Keyword.put(
+          :trade_events_sse_url,
+          "https://events-api.sandbox.webull.com/subscribe/sse"
+        )
+        |> Keyword.put(:events_transport, :sse)
+      )
+
+      try do
+        assert Client.trade_events_sse_url() ==
+                 "https://events-api.sandbox.webull.com/subscribe/sse"
+
+        assert Client.events_transport() == :sse
+      after
+        Application.put_env(:ex_webull, :config, previous)
+      end
+    end
+
     # Single test on purpose: the config override and the default assertion
     # would race each other if split across async tests sharing one env key.
     test "timeout/0 defaults to 30s, and config :ex_webull, :config, :timeout overrides it" do
